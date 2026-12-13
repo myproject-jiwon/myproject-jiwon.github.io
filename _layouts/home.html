@@ -14,15 +14,17 @@ layout: default
   <ul class="entries">
     {% for post in site.posts %}
     <li class="entry">
-      <time class="entry-date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y.%m.%d' }}</time>
+      <div class="entry-side">
+        <time class="entry-date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y.%m.%d' }}</time>
+        {% if post.categories.size > 0 %}
+        <span class="entry-cat">
+          {% for c in post.categories %}<a href="{{ '/categories/' | relative_url }}#{{ c | slugify }}">{{ c | upcase }}</a>{% unless forloop.last %} / {% endunless %}{% endfor %}
+        </span>
+        {% endif %}
+      </div>
       <div class="entry-body">
         <h2 class="entry-title"><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h2>
         {% if post.description %}<p class="entry-desc">{{ post.description }}</p>{% endif %}
-        {% if post.categories.size > 0 %}
-        <p class="entry-cat">
-          {% for c in post.categories %}<a href="{{ '/categories/' | relative_url }}#{{ c | slugify }}">{{ c | upcase }}</a>{% unless forloop.last %} / {% endunless %}{% endfor %}
-        </p>
-        {% endif %}
       </div>
     </li>
     {% endfor %}
