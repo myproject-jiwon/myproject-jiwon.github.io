@@ -1,0 +1,31 @@
+# GitHub Pages (Jekyll) site settings
+title: "RF·PCB 실측 노트"
+description: "RF와 PCB를 처음 만지는 사람을 위한 실측 기록. 2.4GHz 배선, 패턴 안테나, 임피던스 매칭을 재고 확인한 것만 적습니다."
+url: "https://myproject-jiwon.github.io"
+baseurl: ""
+
+lang: ko-KR
+timezone: Asia/Seoul
+
+author: "myproject-jiwon"
+
+plugins:
+  - jekyll-feed
+  - jekyll-sitemap
+  - jekyll-seo-tag
+
+permalink: /:categories/:title/
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+future: true
+show_excerpts: true
+
+exclude:
+  - README.md
+  - Gemfile
+  - Gemfile.lock
+  - vendor
