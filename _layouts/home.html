@@ -5,6 +5,7 @@ layout: default
   <p class="intro">{{ site.description }}</p>
 
   <nav class="cat-line" aria-label="분류">
+    <a href="{{ '/' | relative_url }}" aria-current="page">전체 <span class="n">{{ site.posts | size }}</span></a>
     {% for category in site.categories %}
     <a href="{{ '/categories/' | relative_url }}#{{ category[0] | slugify }}">{{ category[0] | upcase }} <span class="n">{{ category[1] | size }}</span></a>
     {% endfor %}
