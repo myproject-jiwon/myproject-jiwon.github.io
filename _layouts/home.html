@@ -1,0 +1,46 @@
+---
+layout: default
+---
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">RF · PCB · Antenna</p>
+    <h1 class="hero-title">측정으로 확인한<br>RF와 PCB 이야기</h1>
+    <p class="hero-desc">계측기 없이 시작한 사람이, 재고 기록하며 정리한 노트입니다. 2.4GHz 배선에서 왜 안 되는지, 패턴 안테나 첫 보드에서 무엇을 빠뜨리는지를 실측 기준으로 다룹니다.</p>
+    <div class="hero-badges">
+      <span class="pill">#RF 입문</span>
+      <span class="pill">#2.4GHz</span>
+      <span class="pill">#패턴 안테나</span>
+      <span class="pill">#임피던스 매칭</span>
+    </div>
+  </div>
+</section>
+
+<section class="wrap list-section" aria-labelledby="post-list-title">
+  <div class="section-head">
+    <h2 id="post-list-title" class="section-title">글 <span class="count">{{ site.posts | size }}</span></h2>
+    <p class="section-desc">최근에 올린 순서입니다.</p>
+  </div>
+
+  <ul class="post-list">
+    {% for post in site.posts %}
+    <li class="post-card">
+      <a class="post-card-link" href="{{ post.url | relative_url }}">
+        <div class="post-card-top">
+          <time class="post-date" datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%Y년 %-m월 %-d일' }}</time>
+          {% if post.categories.size > 0 %}
+          <span class="chip chip-cat">{{ post.categories | first | upcase }}</span>
+          {% endif %}
+        </div>
+        <h3 class="post-card-title">{{ post.title }}</h3>
+        <p class="post-card-desc">{{ post.description | default: post.excerpt | strip_html | truncate: 150 }}</p>
+        {% if post.tags.size > 0 %}
+        <div class="tag-row">
+          {% for tag in post.tags limit: 4 %}<span class="chip">#{{ tag }}</span>{% endfor %}
+        </div>
+        {% endif %}
+        <span class="read-more">읽기 <span aria-hidden="true">→</span></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
