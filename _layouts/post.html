@@ -4,47 +4,45 @@ layout: default
 {% assign words = content | strip_html | number_of_words %}
 {% assign minutes = words | plus: 199 | divided_by: 200 %}
 
-<article class="post" itemscope itemtype="https://schema.org/BlogPosting">
-  <div class="wrap wrap-narrow">
-    <header class="post-header">
-      {% if page.categories.size > 0 %}
-      <p class="post-kicker">{{ page.categories | first | upcase }}</p>
-      {% endif %}
-      <h1 class="post-title" itemprop="headline">{{ page.title }}</h1>
-      {% if page.description %}
-      <p class="post-sub" itemprop="description">{{ page.description }}</p>
-      {% endif %}
-      <div class="post-meta">
-        <time datetime="{{ page.date | date_to_xmlschema }}" itemprop="datePublished">{{ page.date | date: '%Y년 %-m월 %-d일' }}</time>
+<article class="post">
+  <div class="wrap">
+    <header class="post-head">
+      <h1 class="post-title">{{ page.title }}</h1>
+      <p class="post-meta">
+        <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y년 %-m월 %-d일' }}</time>
+        {% if page.categories.size > 0 %}
         <span class="sep">·</span>
-        <span>약 {{ minutes }}분</span>
-      </div>
-      {% if page.tags.size > 0 %}
-      <div class="tag-row">
-        {% for tag in page.tags %}<span class="chip">#{{ tag }}</span>{% endfor %}
-      </div>
-      {% endif %}
+        {% for c in page.categories %}<a href="{{ '/categories/' | relative_url }}#{{ c | slugify }}">{{ c | upcase }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}
+        {% endif %}
+        <span class="sep">·</span>
+        <span>{{ minutes }}분</span>
+      </p>
+      {% if page.description %}<p class="post-lede">{{ page.description }}</p>{% endif %}
     </header>
 
-    <div class="prose" itemprop="articleBody">
+    <div class="prose">
       {{ content }}
     </div>
 
+    {% if page.tags.size > 0 %}
+    <p class="post-tags">태그: {{ page.tags | join: ', ' }}</p>
+    {% endif %}
+
     <nav class="post-nav" aria-label="글 이동">
       {% if page.previous %}
-      <a class="post-nav-item prev" href="{{ page.previous.url | relative_url }}">
-        <span class="post-nav-label">이전 글</span>
-        <span class="post-nav-title">{{ page.previous.title }}</span>
+      <a class="pn" href="{{ page.previous.url | relative_url }}">
+        <span class="pn-label">이전 글</span>
+        <span class="pn-title">{{ page.previous.title }}</span>
       </a>
       {% endif %}
       {% if page.next %}
-      <a class="post-nav-item next" href="{{ page.next.url | relative_url }}">
-        <span class="post-nav-label">다음 글</span>
-        <span class="post-nav-title">{{ page.next.title }}</span>
+      <a class="pn pn-next" href="{{ page.next.url | relative_url }}">
+        <span class="pn-label">다음 글</span>
+        <span class="pn-title">{{ page.next.title }}</span>
       </a>
       {% endif %}
     </nav>
 
-    <p class="back-home"><a href="{{ '/' | relative_url }}">← 글 목록으로</a></p>
+    <p class="back"><a href="{{ '/' | relative_url }}">← 글 목록</a></p>
   </div>
 </article>
