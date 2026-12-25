@@ -1,0 +1,167 @@
+---
+layout: default
+title: "도구"
+permalink: /tools/
+description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산기 모음."
+---
+
+<section class="tools-page">
+  <div class="wrap">
+    <header class="page-head">
+      <h1 class="page-title">도구</h1>
+      <p class="page-desc">RF·PCB·회로 만질 때 바로 두드려 보는 간단한 계산기 모음입니다. 서버 전송 없이 브라우저에서만 계산합니다.</p>
+    </header>
+
+    <div class="tool-block">
+      <h2>50Ω 마이크로스트립 선폭 (FR-4 근사)</h2>
+      <p class="tool-note">Hammerstad 근사식 기반. 2층 FR-4(εr ≈ 4.3~4.5) 1.6mm에서 50Ω은 보통 3mm 안팎으로 나옵니다.</p>
+      <div class="tool-grid">
+        <label>기판 두께 H (mm)<input id="ms-h" type="number" step="0.1" value="1.6"></label>
+        <label>유전율 εr<input id="ms-er" type="number" step="0.1" value="4.4"></label>
+        <label>동박 두께 T (mm)<input id="ms-t" type="number" step="0.005" value="0.035"></label>
+        <label>목표 임피던스 Z0 (Ω)<input id="ms-z0" type="number" step="1" value="50"></label>
+      </div>
+      <p class="tool-out" id="ms-out">-</p>
+    </div>
+
+    <div class="tool-block">
+      <h2>1/4파장 (λ/4) 안테나 · 패턴 길이</h2>
+      <p class="tool-note">속도 계수(VF)를 조절해 공기 중(1.0) 또는 FR-4/PCB 위(보통 0.6~0.7) 길이를 봅니다.</p>
+      <div class="tool-grid">
+        <label>주파수 (MHz)<input id="wl-f" type="number" step="1" value="2400"></label>
+        <label>속도 계수 VF<input id="wl-vf" type="number" step="0.01" value="0.66"></label>
+      </div>
+      <p class="tool-out" id="wl-out">-</p>
+    </div>
+
+    <div class="tool-block">
+      <h2>RC 저역통과 필터 차단주파수</h2>
+      <div class="tool-grid">
+        <label>저항 R (Ω)<input id="rc-r" type="number" step="1" value="1000"></label>
+        <label>커패시터 C (nF)<input id="rc-c" type="number" step="0.1" value="100"></label>
+      </div>
+      <p class="tool-out" id="rc-out">-</p>
+    </div>
+
+    <div class="tool-block">
+      <h2>저항 분압 계산기</h2>
+      <div class="tool-grid">
+        <label>입력 전압 Vin (V)<input id="vd-vin" type="number" step="0.1" value="5.0"></label>
+        <label>상단 R1 (Ω)<input id="vd-r1" type="number" step="1" value="10000"></label>
+        <label>하단 R2 (Ω)<input id="vd-r2" type="number" step="1" value="10000"></label>
+      </div>
+      <p class="tool-out" id="vd-out">-</p>
+    </div>
+
+    <div class="tool-block">
+      <h2>SMD 저항 코드 해석기 (3자리 / 4자리 / R)</h2>
+      <div class="tool-grid">
+        <label>표기 코드<input id="smd-code" type="text" value="472" placeholder="예: 472, 1002, 4R7"></label>
+      </div>
+      <p class="tool-out" id="smd-out">-</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.tools-page .page-head { margin-bottom: 2rem; }
+.tools-page .page-title { font-size: 1.5rem; font-weight: 700; margin: 0 0 .4rem; }
+.tools-page .page-desc { margin: 0; opacity: .7; font-size: .95rem; }
+.tool-block { padding: 1.25rem 0; border-top: 1px solid currentColor; border-color: rgba(128,128,128,.25); }
+.tool-block h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 .35rem; }
+.tool-note { font-size: .85rem; opacity: .65; margin: 0 0 .85rem; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
+.tool-grid label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; opacity: .85; }
+.tool-grid input { padding: .45rem .55rem; font-size: .95rem; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: transparent; color: inherit; font-family: inherit; }
+.tool-out { margin: .25rem 0 0; font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+</style>
+
+<script>
+(function () {
+  function fmtOhm(v) {
+    if (!isFinite(v) || v < 0) return "-";
+    if (v >= 1e6) return (v / 1e6).toFixed(2).replace(/\.00$/, "") + " MΩ";
+    if (v >= 1e3) return (v / 1e3).toFixed(2).replace(/\.00$/, "") + " kΩ";
+    return v.toFixed(2).replace(/\.00$/, "") + " Ω";
+  }
+
+  function calcMS() {
+    var H = parseFloat(document.getElementById("ms-h").value);
+    var er = parseFloat(document.getElementById("ms-er").value);
+    var T = parseFloat(document.getElementById("ms-t").value);
+    var Z0 = parseFloat(document.getElementById("ms-z0").value);
+    var out = document.getElementById("ms-out");
+    if (!(H > 0 && er > 1 && Z0 > 0 && T >= 0)) { out.textContent = "-"; return; }
+    var A = (Z0 / 60) * Math.sqrt((er + 1) / 2) + ((er - 1) / (er + 1)) * (0.23 + 0.11 / er);
+    var B = (377 * Math.PI) / (2 * Z0 * Math.sqrt(er));
+    var wh_narrow = (8 * Math.exp(A)) / (Math.exp(2 * A) - 2);
+    var wh;
+    if (wh_narrow < 2) {
+      wh = wh_narrow;
+    } else {
+      wh = (2 / Math.PI) * (B - 1 - Math.log(2 * B - 1) + ((er - 1) / (2 * er)) * (Math.log(B - 1) + 0.39 - 0.61 / er));
+    }
+    var W = wh * H;
+    if (T > 0) {
+      W = Math.max(0.01, W - (T / Math.PI) * (1 + Math.log((2 * H) / T)) * 0.5);
+    }
+    var eeff = (er + 1) / 2 + ((er - 1) / 2) / Math.sqrt(1 + 12 / wh);
+    out.textContent = "권장 선폭 W ≈ " + W.toFixed(2) + " mm  (εeff ≈ " + eeff.toFixed(2) + ")";
+  }
+
+  function calcWL() {
+    var f = parseFloat(document.getElementById("wl-f").value);
+    var vf = parseFloat(document.getElementById("wl-vf").value);
+    var out = document.getElementById("wl-out");
+    if (!(f > 0 && vf > 0)) { out.textContent = "-"; return; }
+    var lamMm = (299.792458 / f) * vf * 1000;
+    out.textContent = "λ/4 ≈ " + (lamMm / 4).toFixed(2) + " mm  (λ/2 ≈ " + (lamMm / 2).toFixed(2) + " mm, λ ≈ " + lamMm.toFixed(2) + " mm)";
+  }
+
+  function calcRC() {
+    var R = parseFloat(document.getElementById("rc-r").value);
+    var Cnf = parseFloat(document.getElementById("rc-c").value);
+    var out = document.getElementById("rc-out");
+    if (!(R > 0 && Cnf > 0)) { out.textContent = "-"; return; }
+    var C = Cnf * 1e-9;
+    var fc = 1 / (2 * Math.PI * R * C);
+    var tauUs = R * C * 1e6;
+    var fcText = fc >= 1e6 ? (fc / 1e6).toFixed(2) + " MHz" : fc >= 1e3 ? (fc / 1e3).toFixed(2) + " kHz" : fc.toFixed(2) + " Hz";
+    out.textContent = "차단주파수 fc ≈ " + fcText + "  (시정수 τ = " + tauUs.toFixed(2) + " µs)";
+  }
+
+  function calcVD() {
+    var Vin = parseFloat(document.getElementById("vd-vin").value);
+    var R1 = parseFloat(document.getElementById("vd-r1").value);
+    var R2 = parseFloat(document.getElementById("vd-r2").value);
+    var out = document.getElementById("vd-out");
+    if (!isFinite(Vin) || !(R1 >= 0 && R2 > 0)) { out.textContent = "-"; return; }
+    var Vout = Vin * (R2 / (R1 + R2));
+    var I_mA = (Vin / (R1 + R2)) * 1000;
+    out.textContent = "출력 Vout = " + Vout.toFixed(3) + " V  (전류 ≈ " + I_mA.toFixed(3) + " mA)";
+  }
+
+  function calcSMD() {
+    var raw = document.getElementById("smd-code").value.trim().toUpperCase();
+    var out = document.getElementById("smd-out");
+    if (!raw) { out.textContent = "-"; return; }
+    var val = NaN;
+    if (/^\d*R\d+$/.test(raw) || /^\d+R\d*$/.test(raw)) {
+      val = parseFloat(raw.replace("R", "."));
+    } else if (/^\d{3}$/.test(raw)) {
+      val = parseInt(raw.slice(0, 2), 10) * Math.pow(10, parseInt(raw[2], 10));
+    } else if (/^\d{4}$/.test(raw)) {
+      val = parseInt(raw.slice(0, 3), 10) * Math.pow(10, parseInt(raw[3], 10));
+    }
+    out.textContent = isNaN(val) ? "인식 불가 (예: 472, 1002, 4R7, R10)" : fmtOhm(val);
+  }
+
+  ["ms-h","ms-er","ms-t","ms-z0"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcMS); });
+  ["wl-f","wl-vf"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcWL); });
+  ["rc-r","rc-c"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcRC); });
+  ["vd-vin","vd-r1","vd-r2"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcVD); });
+  document.getElementById("smd-code").addEventListener("input", calcSMD);
+
+  calcMS(); calcWL(); calcRC(); calcVD(); calcSMD();
+})();
+</script>
