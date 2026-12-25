@@ -60,6 +60,18 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
       </div>
       <p class="tool-out" id="smd-out">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>GPU 학습 시간 · 비용 계산기</h2>
+      <p class="tool-note">남은 스텝 수와 실측 스텝 속도(s/step), 시간당 GPU 단가로 예상 완료 시간과 비용을 봅니다.</p>
+      <div class="tool-grid">
+        <label>남은 스텝 수<input id="gpu-steps" type="number" step="100" value="2000"></label>
+        <label>속도 (s/step)<input id="gpu-sec" type="number" step="0.01" value="2.77"></label>
+        <label>GPU 단가 ($/hr)<input id="gpu-rate" type="number" step="0.01" value="0.59"></label>
+        <label>현재 잔액 ($)<input id="gpu-bal" type="number" step="0.01" value="1.71"></label>
+      </div>
+      <p class="tool-out" id="gpu-out">-</p>
+    </div>
   </div>
 </section>
 
@@ -162,6 +174,27 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
   ["vd-vin","vd-r1","vd-r2"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcVD); });
   document.getElementById("smd-code").addEventListener("input", calcSMD);
 
-  calcMS(); calcWL(); calcRC(); calcVD(); calcSMD();
+  function calcGPU() {
+    var steps = parseFloat(document.getElementById("gpu-steps").value);
+    var sec = parseFloat(document.getElementById("gpu-sec").value);
+    var rate = parseFloat(document.getElementById("gpu-rate").value);
+    var bal = parseFloat(document.getElementById("gpu-bal").value);
+    var out = document.getElementById("gpu-out");
+    if (!(steps >= 0 && sec > 0 && rate >= 0)) { out.textContent = "-"; return; }
+    var totalSec = steps * sec;
+    var hours = totalSec / 3600;
+    var cost = hours * rate;
+    var hh = Math.floor(totalSec / 3600);
+    var mm = Math.round((totalSec % 3600) / 60);
+    var diff = isFinite(bal) ? bal - cost : null;
+    var tail = "";
+    if (diff !== null) {
+      tail = diff >= 0 ? "  (잔액 여유 $" + diff.toFixed(2) + ")" : "  (부족 $" + Math.abs(diff).toFixed(2) + ")";
+    }
+    out.textContent = "예상 " + hh + "시간 " + mm + "분  ·  비용 $" + cost.toFixed(2) + tail;
+  }
+  ["gpu-steps","gpu-sec","gpu-rate","gpu-bal"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcGPU); });
+
+  calcMS(); calcWL(); calcRC(); calcVD(); calcSMD(); calcGPU();
 })();
 </script>
