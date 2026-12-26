@@ -72,6 +72,25 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
       </div>
       <p class="tool-out" id="gpu-out">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>LLM 추론 대역폭 · 예상 tok/s 계산기</h2>
+      <p class="tool-note">자기회귀 디코딩은 토큰 하나마다 가중치 전체를 메모리에서 다시 읽습니다. 모델 크기와 메모리 대역폭으로 이론 상한과 실효 예상 속도를 봅니다.</p>
+      <div class="tool-grid">
+        <label>모델 파라미터 (B, 십억 · 3.4억 = 0.34)<input id="llm-params" type="number" step="0.01" min="0" value="0.34"></label>
+        <label>양자화<select id="llm-quant">
+          <option value="2" selected>FP16 / BF16 (2 B)</option>
+          <option value="1">INT8 (1 B)</option>
+          <option value="0.55">Q4 (0.55 B)</option>
+          <option value="4">FP32 (4 B)</option>
+        </select></label>
+        <label>메모리 대역폭 프리셋<select id="llm-preset"></select></label>
+        <label>메모리 대역폭 (GB/s)<input id="llm-bw" type="number" step="1" min="0" value="624"></label>
+        <label>실효 효율 (0~1)<input id="llm-eff" type="number" step="0.05" min="0.05" max="1" value="0.65"></label>
+      </div>
+      <p class="tool-out" id="llm-out">-</p>
+      <p class="tool-note" id="llm-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -84,7 +103,7 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
 .tool-note { font-size: .85rem; opacity: .65; margin: 0 0 .85rem; }
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; margin-bottom: .75rem; }
 .tool-grid label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; opacity: .85; }
-.tool-grid input { padding: .45rem .55rem; font-size: .95rem; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: transparent; color: inherit; font-family: inherit; }
+.tool-grid input, .tool-grid select { padding: .45rem .55rem; font-size: .95rem; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: transparent; color: inherit; font-family: inherit; }
 .tool-out { margin: .25rem 0 0; font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>
 
@@ -195,6 +214,68 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
   }
   ["gpu-steps","gpu-sec","gpu-rate","gpu-bal"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcGPU); });
 
-  calcMS(); calcWL(); calcRC(); calcVD(); calcSMD(); calcGPU();
+  var LLM_PRESETS = [
+    ["RX 7800 XT (624)", 624],
+    ["RTX 4090 (1008)", 1008],
+    ["RTX 5090 (1792)", 1792],
+    ["RTX 3060 (360)", 360],
+    ["Apple M2 / M3 (100)", 100],
+    ["Apple M4 (120)", 120],
+    ["Apple M2 Pro (200)", 200],
+    ["Apple M2 Max (400)", 400],
+    ["직접 입력", 0]
+  ];
+  var llmPreset = document.getElementById("llm-preset");
+  LLM_PRESETS.forEach(function (p, i) {
+    var opt = document.createElement("option");
+    opt.value = String(p[1]);
+    opt.textContent = p[0];
+    if (i === 0) opt.selected = true;
+    llmPreset.appendChild(opt);
+  });
+
+  function fmtK(v, d) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function calcLLM() {
+    var P = parseFloat(document.getElementById("llm-params").value);
+    var Bpp = parseFloat(document.getElementById("llm-quant").value);
+    var bw = parseFloat(document.getElementById("llm-bw").value);
+    var eff = parseFloat(document.getElementById("llm-eff").value);
+    var out = document.getElementById("llm-out");
+    var hint = document.getElementById("llm-hint");
+    if (!(P > 0 && Bpp > 0 && bw > 0 && eff > 0)) { out.textContent = "-"; hint.textContent = "-"; return; }
+    if (eff > 1) eff = 1;
+    var bytes = P * 1e9 * Bpp;
+    var gb = bytes / 1e9;
+    var mib = bytes / (1024 * 1024);
+    var ceil = bw / gb;
+    var real = ceil * eff;
+    function tps(v) { return v >= 100 ? fmtK(v, 0) : fmtK(v, 1); }
+    out.textContent = "가중치 ≈ " + fmtK(gb, gb >= 10 ? 1 : 2) + " GB (" + fmtK(mib, 0) + " MiB)  ·  이론 상한 " + tps(ceil) + " tok/s  ·  실효 ≈ " + tps(real) + " tok/s";
+    hint.textContent = "토큰 1개마다 " + fmtK(gb, gb >= 10 ? 1 : 2) + " GB를 읽는다고 가정한 값입니다. KV·SSM 캐시 읽기, 커널 오버헤드, prefill 비용은 빠져 있어 실제 측정은 보통 이보다 낮습니다.";
+  }
+
+  llmPreset.addEventListener("change", function () {
+    var v = parseFloat(llmPreset.value);
+    if (v > 0) {
+      document.getElementById("llm-bw").value = v;
+      calcLLM();
+    }
+  });
+  document.getElementById("llm-bw").addEventListener("input", function () {
+    var v = parseFloat(this.value);
+    var match = null;
+    for (var i = 0; i < LLM_PRESETS.length; i++) {
+      if (LLM_PRESETS[i][1] > 0 && LLM_PRESETS[i][1] === v) { match = LLM_PRESETS[i]; break; }
+    }
+    llmPreset.value = match ? String(match[1]) : "0";
+    calcLLM();
+  });
+  ["llm-params","llm-eff"].forEach(function (id) { document.getElementById(id).addEventListener("input", calcLLM); });
+  document.getElementById("llm-quant").addEventListener("change", calcLLM);
+
+  calcMS(); calcWL(); calcRC(); calcVD(); calcSMD(); calcGPU(); calcLLM();
 })();
 </script>
