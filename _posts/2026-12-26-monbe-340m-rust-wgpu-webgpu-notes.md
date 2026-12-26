@@ -7,8 +7,8 @@ categories: [AI]
 
 어제 글에서 Vast.ai RTX 5090 한 장으로 3.4억 하이브리드 모델 `monbe-340m`을 학습하고 후처리까지 끝냈다. 남은 건 이 모델을 실제로 돌리는 쪽이었다. Windows의 RX 7800 XT에서 Rust + `wgpu` 추론 엔진을 짰고, 같은 WGSL 셰이더를 브라우저 WebGPU로 옮겨 HuggingFace Static Space에 올렸다. 서버 쪽 비용은 0원이다.
 
-- 모델: https://huggingface.co/jiwonl/monbe-340m
-- 브라우저 데모: https://huggingface.co/spaces/jiwonl/ai
+- 모델: [huggingface.co/jiwonl/monbe-340m](https://huggingface.co/jiwonl/monbe-340m)
+- 브라우저 데모: [huggingface.co/spaces/jiwonl/ai](https://huggingface.co/spaces/jiwonl/ai)
 
 ## 모델과 최종 상태
 
