@@ -2,14 +2,14 @@
 layout: default
 title: "도구"
 permalink: /tools/
-description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산기 모음."
+description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 미니 계산기 모음."
 ---
 
 <section class="tools-page">
   <div class="wrap">
     <header class="page-head">
       <h1 class="page-title">도구</h1>
-      <p class="page-desc">RF·PCB·회로 만질 때 바로 두드려 보는 간단한 계산기 모음입니다. 서버 전송 없이 브라우저에서만 계산합니다.</p>
+      <p class="page-desc">RF·PCB·회로와 오디오 작업할 때 바로 두드려 보는 간단한 계산기 모음입니다. 서버 전송 없이 브라우저에서만 계산합니다.</p>
     </header>
 
     <div class="tool-block">
@@ -90,6 +90,19 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
       </div>
       <p class="tool-out" id="llm-out">-</p>
       <p class="tool-note" id="llm-hint">-</p>
+    </div>
+
+    <div class="tool-block">
+      <h2>BPM · 마디 시간 · 딜레이 · 음표 Hz 계산기</h2>
+      <p class="tool-note">4/4 기준으로 한 박·한 마디·점8분·16분 시간을 계산하고, 12평균율(A4 = 440 Hz)로 음표 이름·MIDI 번호·주파수를 서로 바꿉니다.</p>
+      <div class="tool-grid">
+        <label>BPM<input id="bpm-tempo" type="number" step="1" min="1" value="120"></label>
+        <label>음표<select id="bpm-note"></select></label>
+        <label>MIDI 번호<input id="bpm-midi" type="number" step="1" min="0" max="127" value="69"></label>
+      </div>
+      <p class="tool-out" id="bpm-out">-</p>
+      <p class="tool-out" id="bpm-note-out">-</p>
+      <p class="tool-note" id="bpm-hint">-</p>
     </div>
   </div>
 </section>
@@ -277,5 +290,47 @@ description: "RF·PCB·전자회로 작업할 때 바로 써먹는 미니 계산
   document.getElementById("llm-quant").addEventListener("change", calcLLM);
 
   calcMS(); calcWL(); calcRC(); calcVD(); calcSMD(); calcGPU(); calcLLM();
+
+  var NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  function midiName(m) { return NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  var bpmNote = document.getElementById("bpm-note");
+  for (var nm = 0; nm <= 127; nm++) {
+    var noteOpt = document.createElement("option");
+    noteOpt.value = String(nm);
+    noteOpt.textContent = midiName(nm);
+    bpmNote.appendChild(noteOpt);
+  }
+  bpmNote.value = "69";
+  function fmtMs(v) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+  function calcBPM() {
+    var bpm = parseFloat(document.getElementById("bpm-tempo").value);
+    var out = document.getElementById("bpm-out");
+    var hint = document.getElementById("bpm-hint");
+    if (!(bpm > 0 && isFinite(bpm))) { out.textContent = "-"; hint.textContent = "-"; return; }
+    var beat = 60000 / bpm;
+    var bar = beat * 4;
+    out.textContent = "1박 " + fmtMs(beat) + " ms · 1마디(4/4) " + fmtMs(bar) + " ms (" + (bar / 1000).toFixed(3) + " s) · 점8분 딜레이 " + fmtMs(beat * 0.75) + " ms · 16분 " + fmtMs(beat * 0.25) + " ms";
+    hint.textContent = "8분 " + fmtMs(beat * 0.5) + " ms · 8분 셋잇단 " + fmtMs(beat / 3) + " ms · 1박 주파수 " + (bpm / 60).toFixed(2) + " Hz. 점8분은 한 박의 3/4, 16분은 1/4입니다.";
+  }
+  function calcNote() {
+    var midi = parseInt(document.getElementById("bpm-midi").value, 10);
+    var out = document.getElementById("bpm-note-out");
+    if (!(midi >= 0 && midi <= 127)) { out.textContent = "-"; return; }
+    out.textContent = "음표 " + midiName(midi) + " · MIDI " + midi + " · " + midiHz(midi).toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Hz";
+  }
+  bpmNote.addEventListener("change", function () {
+    document.getElementById("bpm-midi").value = bpmNote.value;
+    calcNote();
+  });
+  document.getElementById("bpm-midi").addEventListener("input", function () {
+    var midi = parseInt(this.value, 10);
+    if (midi >= 0 && midi <= 127) bpmNote.value = String(midi);
+    calcNote();
+  });
+  document.getElementById("bpm-tempo").addEventListener("input", calcBPM);
+  calcBPM(); calcNote();
 })();
 </script>
