@@ -104,6 +104,20 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
       <p class="tool-out" id="bpm-note-out">-</p>
       <p class="tool-note" id="bpm-hint">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>dBm ↔ mW ↔ Vrms ↔ Vpp 변환기 (사인파 · 50Ω 기본)</h2>
+      <p class="tool-note">값 하나를 고치면 나머지가 바로 바뀝니다. Vpp = 2√2·Vrms는 순수 사인파 가정이고, PWM·구형파·변조 신호는 Vrms를 직접 넣으세요. 스코프를 1 MΩ 입력으로 재면 50Ω 종단보다 Vpp가 2배(+6.02 dB) 크게 보입니다.</p>
+      <div class="tool-grid">
+        <label>부하 임피던스 R (Ω)<input id="rf-r" type="number" step="1" min="1" value="50"></label>
+        <label>전력 dBm<input id="rf-dbm" type="number" step="0.1" value="0"></label>
+        <label>전력 mW<input id="rf-mw" type="number" step="0.1" value="1"></label>
+        <label>전압 Vrms (V)<input id="rf-vrms" type="number" step="0.01" value="0.22361"></label>
+        <label>전압 Vpp (V)<input id="rf-vpp" type="number" step="0.01" value="0.63246"></label>
+      </div>
+      <p class="tool-out" id="rf-out">-</p>
+      <p class="tool-note" id="rf-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -332,5 +346,82 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
   });
   document.getElementById("bpm-tempo").addEventListener("input", calcBPM);
   calcBPM(); calcNote();
+
+  var RF_FIELDS = ["rf-dbm", "rf-mw", "rf-vrms", "rf-vpp"];
+  function rfSig(v, n) {
+    if (!isFinite(v)) return "";
+    if (v === 0) return "0";
+    var a = Math.abs(v);
+    if (a >= 1e-4 && a < 1e6) {
+      var s = v.toPrecision(n);
+      if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+      return s;
+    }
+    return v.toExponential(n - 1);
+  }
+  function rfVolt(v) {
+    if (!(v > 0) || !isFinite(v)) return "-";
+    if (v >= 0.99995) return v.toFixed(3) + " V";
+    if (v >= 0.99995e-3) return (v * 1e3).toFixed(3) + " mV";
+    return (v * 1e6).toFixed(2) + " µV";
+  }
+  function rfCurr(ma) {
+    if (!(ma > 0) || !isFinite(ma)) return "-";
+    if (ma >= 1) return ma.toFixed(2) + " mA";
+    if (ma >= 1e-3) return (ma * 1e3).toFixed(1) + " µA";
+    return (ma * 1e6).toFixed(1) + " nA";
+  }
+  function rfInvalid() {
+    document.getElementById("rf-out").textContent = "-";
+    document.getElementById("rf-hint").textContent = "-";
+  }
+  function rfCalc(source) {
+    var R = parseFloat(document.getElementById("rf-r").value);
+    if (!(R > 0 && isFinite(R))) { rfInvalid(); return; }
+    var dbm;
+    if (source === "rf-r") {
+      dbm = parseFloat(document.getElementById("rf-dbm").value);
+      if (!isFinite(dbm)) { rfInvalid(); return; }
+    } else {
+      var x = parseFloat(document.getElementById(source).value);
+      if (!isFinite(x)) { rfInvalid(); return; }
+      if (source === "rf-dbm") {
+        dbm = x;
+      } else {
+        if (!(x > 0)) { rfInvalid(); return; }
+        if (source === "rf-mw") dbm = 10 * Math.log10(x);
+        else if (source === "rf-vrms") dbm = 10 * Math.log10((x * x / R) * 1000);
+        else dbm = 10 * Math.log10((x / (2 * Math.SQRT2) * (x / (2 * Math.SQRT2)) / R) * 1000);
+      }
+    }
+    var w = Math.pow(10, dbm / 10) / 1000;
+    if (!(w > 0 && isFinite(w))) { rfInvalid(); return; }
+    var vrms = Math.sqrt(w * R);
+    var vpp = 2 * Math.SQRT2 * vrms;
+    var vals = {
+      "rf-dbm": rfSig(dbm, 5),
+      "rf-mw": rfSig(w * 1000, 5),
+      "rf-vrms": rfSig(vrms, 5),
+      "rf-vpp": rfSig(vpp, 5)
+    };
+    RF_FIELDS.forEach(function (id) {
+      if (id !== source) document.getElementById(id).value = vals[id];
+    });
+    var dbv = 20 * Math.log10(vrms);
+    var dbu = dbv + 120;
+    var vpeak = Math.SQRT2 * vrms;
+    var irmsMa = (vrms / R) * 1000;
+    document.getElementById("rf-out").textContent =
+      "dBV " + dbv.toFixed(2) + " dBV · dBµV " + dbu.toFixed(2) + " dBµV · Vpeak " + rfVolt(vpeak) + " · 부하 전류 " + rfCurr(irmsMa) + " RMS";
+    var offDbv = 30 - 10 * Math.log10(R);
+    var offDbu = 90 + 10 * Math.log10(R);
+    document.getElementById("rf-hint").textContent =
+      "이 임피던스(" + rfSig(R, 4) + " Ω)에서 dBm = dBV + " + offDbv.toFixed(2) + " · dBµV = dBm + " + offDbu.toFixed(2) + " (50Ω이면 +13.01 · +106.99).";
+  }
+  RF_FIELDS.forEach(function (id) {
+    document.getElementById(id).addEventListener("input", function () { rfCalc(id); });
+  });
+  document.getElementById("rf-r").addEventListener("input", function () { rfCalc("rf-r"); });
+  rfCalc("rf-dbm");
 })();
 </script>
