@@ -118,6 +118,29 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
       <p class="tool-out" id="rf-out">-</p>
       <p class="tool-note" id="rf-hint">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>PCB 트레이스 허용 전류 · 발열 계산기 (IPC-2221)</h2>
+      <p class="tool-note">IPC-2221 경험식 <code>I = k·ΔT^0.44·A^0.725</code>(A는 mil²)으로 필요 단면적과 선폭을 구하고, 20°C + ΔT 저항률로 길이에 따른 전압강하·손실 전력을 함께 봅니다. 열 기준만 계산하므로 비아·넥다운·주변 발열 부품은 따로 확인하세요.</p>
+      <div class="tool-grid">
+        <label>층 위치<select id="ipc-layer">
+          <option value="0.048" selected>외층 (k = 0.048)</option>
+          <option value="0.024">내층 (k = 0.024)</option>
+        </select></label>
+        <label>동박 두께<select id="ipc-oz">
+          <option value="17.5">0.5 oz (17.5 µm)</option>
+          <option value="35" selected>1 oz (35 µm)</option>
+          <option value="70">2 oz (70 µm)</option>
+          <option value="0">직접 입력 (µm)</option>
+        </select></label>
+        <label>동박 두께 직접 입력 (µm)<input id="ipc-um" type="number" step="1" min="1" value="35"></label>
+        <label>목표 전류 I (A)<input id="ipc-i" type="number" step="0.1" min="0" value="2"></label>
+        <label>허용 온도 상승 ΔT (°C)<input id="ipc-dt" type="number" step="1" min="1" value="10"></label>
+        <label>트레이스 길이 L (mm)<input id="ipc-l" type="number" step="1" min="0" value="50"></label>
+      </div>
+      <p class="tool-out" id="ipc-out">-</p>
+      <p class="tool-note" id="ipc-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -423,5 +446,65 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
   });
   document.getElementById("rf-r").addEventListener("input", function () { rfCalc("rf-r"); });
   rfCalc("rf-dbm");
+
+  var ipcOz = document.getElementById("ipc-oz");
+  var ipcUm = document.getElementById("ipc-um");
+  function ipcNum(v, d) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function calcIPC() {
+    var k = parseFloat(document.getElementById("ipc-layer").value);
+    var I = parseFloat(document.getElementById("ipc-i").value);
+    var dt = parseFloat(document.getElementById("ipc-dt").value);
+    var um = parseFloat(ipcUm.value);
+    var L = parseFloat(document.getElementById("ipc-l").value);
+    var out = document.getElementById("ipc-out");
+    var hint = document.getElementById("ipc-hint");
+    if (!(k > 0 && I > 0 && dt > 0 && um > 0 && L >= 0 && isFinite(L))) {
+      out.textContent = "-"; hint.textContent = "-"; return;
+    }
+    var areaMil2 = Math.pow(I / (k * Math.pow(dt, 0.44)), 1 / 0.725);
+    var tMil = um / 25.4;
+    var wMil = areaMil2 / tMil;
+    var wMm = wMil * 0.0254;
+    var areaMm2 = areaMil2 * 0.00064516;
+    var rho = 1.724e-8 * (1 + 0.00393 * dt);
+    var R = rho * (L / 1000) / (areaMm2 * 1e-6);
+    var rMohm = R * 1000;
+    var vDropMv = I * R * 1000;
+    var pMw = I * I * R * 1000;
+    var tempC = 20 + dt;
+    out.textContent =
+      "필요 단면적 " + ipcNum(areaMil2, areaMil2 >= 100 ? 0 : 1) + " mil² (" + areaMm2.toFixed(areaMm2 >= 1 ? 2 : 3) + " mm²)" +
+      "  ·  권장 선폭 " + wMm.toFixed(2) + " mm (" + wMil.toFixed(1) + " mil)" +
+      "  ·  저항 " + ipcNum(rMohm, rMohm >= 100 ? 0 : 1) + " mΩ (" + tempC + " °C)" +
+      "  ·  전압강하 " + ipcNum(vDropMv, vDropMv >= 100 ? 0 : 1) + " mV" +
+      "  ·  손실 " + ipcNum(pMw, pMw >= 100 ? 0 : 1) + " mW";
+    var warns = [];
+    if (vDropMv >= 250) warns.push("전압강하 " + Math.round(vDropMv) + " mV — 길이를 줄이거나 선폭·동박을 늘리세요");
+    if (wMm > 5) warns.push("권장 선폭이 5 mm를 넘음 — 외층이나 구리 평면을 고려하세요");
+    if (wMm < 0.15) warns.push("권장 선폭 0.15 mm 미만 — 제조 최소 선폭과 넥다운 구간을 확인하세요");
+    if (dt > 50) warns.push("ΔT " + dt + " °C는 일반적인 설계 범위 밖입니다");
+    hint.textContent = warns.length ? "주의: " + warns.join(" · ") : "열 기준으로는 이 폭이면 됩니다. 비아·넥다운·주변 발열 부품은 따로 확인하세요.";
+  }
+  ipcOz.addEventListener("change", function () {
+    var v = parseFloat(ipcOz.value);
+    if (v > 0) ipcUm.value = v;
+    calcIPC();
+  });
+  ipcUm.addEventListener("input", function () {
+    var v = parseFloat(ipcUm.value);
+    var match = "0";
+    if (v === 17.5) match = "17.5";
+    else if (v === 35) match = "35";
+    else if (v === 70) match = "70";
+    ipcOz.value = match;
+    calcIPC();
+  });
+  ["ipc-layer", "ipc-i", "ipc-dt", "ipc-l"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", calcIPC);
+  });
+  document.getElementById("ipc-layer").addEventListener("change", calcIPC);
+  calcIPC();
 })();
 </script>
