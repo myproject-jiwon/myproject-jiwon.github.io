@@ -141,6 +141,29 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
       <p class="tool-out" id="ipc-out">-</p>
       <p class="tool-note" id="ipc-hint">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>LED 직렬 저항 · 배터리 사용시간 계산기</h2>
+      <p class="tool-note">R = (V_supply − N·V_f) / I_f로 직렬 저항을 구하고, E12/E24 표준값으로 올림한 실제 전류와 저항 소비전력(정격 50% 디레이팅), 예상 배터리 사용시간을 함께 봅니다. 여유 전압이 0.5V 미만이면 전류가 V_f·온도·전원 변동에 크게 흔들립니다.</p>
+      <div class="tool-grid">
+        <label>전원 전압 V_supply (V)<input id="led-vs" type="number" step="0.1" min="0" value="5.0"></label>
+        <label>직렬 LED 개수 N<input id="led-n" type="number" step="1" min="1" value="1"></label>
+        <label>LED 색상 프리셋<select id="led-color">
+          <option value="2.0">적 (Vf 2.0 V)</option>
+          <option value="2.1">황 (Vf 2.1 V)</option>
+          <option value="2.8">녹 (Vf 2.8 V)</option>
+          <option value="3.0" selected>청/백 (Vf 3.0 V)</option>
+          <option value="0">직접 입력</option>
+        </select></label>
+        <label>LED 순방향 전압 V_f (V)<input id="led-vf" type="number" step="0.05" min="0" value="3.0"></label>
+        <label>목표 전류 I_f (mA)<input id="led-if" type="number" step="0.5" min="0" value="5"></label>
+        <label>배터리 용량 C (mAh)<input id="led-cap" type="number" step="50" min="0" value="1000"></label>
+        <label>유효율 η (0.5~1.0)<input id="led-eta" type="number" step="0.05" min="0.05" max="1" value="0.8"></label>
+        <label>추가 부하 전류 I_other (mA)<input id="led-other" type="number" step="1" min="0" value="0"></label>
+      </div>
+      <p class="tool-out" id="led-out">-</p>
+      <p class="tool-note" id="led-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -506,5 +529,127 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
   });
   document.getElementById("ipc-layer").addEventListener("change", calcIPC);
   calcIPC();
+
+  var ledColor = document.getElementById("led-color");
+  var ledVf = document.getElementById("led-vf");
+  var E12_BASE = [1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+  var E24_BASE = [1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+  function ledRound(v) { return Math.round(v * 1e6) / 1e6; }
+  function ledBuild(base) {
+    var arr = [];
+    for (var d = 0; d <= 7; d++) {
+      for (var i = 0; i < base.length; i++) arr.push(ledRound(base[i] * Math.pow(10, d)));
+    }
+    return arr;
+  }
+  var E12_VALS = ledBuild(E12_BASE);
+  var E24_VALS = ledBuild(E24_BASE);
+  function ledSeriesUp(R, series) {
+    for (var i = 0; i < series.length; i++) {
+      if (series[i] >= R * (1 - 1e-9)) return series[i];
+    }
+    return null;
+  }
+  function ledNum(v, d) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function ledOhm(v) {
+    if (!isFinite(v) || !(v > 0)) return "-";
+    if (v >= 1e6) return (v / 1e6).toFixed(2).replace(/\.?0+$/, "") + " MΩ";
+    if (v >= 1e3) return (v / 1e3).toFixed(2).replace(/\.?0+$/, "") + " kΩ";
+    return (Math.round(v * 100) / 100).toString() + " Ω";
+  }
+  function ledRating(P) {
+    var need = P * 2;
+    if (need <= 125) return { label: "1/8W", limit: 125 };
+    if (need <= 250) return { label: "1/4W", limit: 250 };
+    if (need <= 500) return { label: "1/2W", limit: 500 };
+    if (need <= 1000) return { label: "1W", limit: 1000 };
+    return { label: "1W 초과", limit: 0 };
+  }
+  function ledDur(h) {
+    if (!isFinite(h) || !(h > 0)) return "-";
+    if (h >= 24) return ledNum(h, 1) + "시간 (" + ledNum(h / 24, 1) + "일)";
+    if (h >= 1) return ledNum(h, 1) + "시간";
+    return Math.round(h * 60) + "분";
+  }
+  function calcLED() {
+    var Vs = parseFloat(document.getElementById("led-vs").value);
+    var N = parseInt(document.getElementById("led-n").value, 10);
+    var Vf = parseFloat(ledVf.value);
+    var If = parseFloat(document.getElementById("led-if").value);
+    var C = parseFloat(document.getElementById("led-cap").value);
+    var eta = parseFloat(document.getElementById("led-eta").value);
+    var Iother = parseFloat(document.getElementById("led-other").value);
+    var out = document.getElementById("led-out");
+    var hint = document.getElementById("led-hint");
+    if (!(isFinite(Vs) && Vs > 0 && N >= 1 && isFinite(Vf) && Vf > 0 && isFinite(If) && If > 0)) {
+      out.textContent = "-"; hint.textContent = "-"; return;
+    }
+    if (!isFinite(Iother) || Iother < 0) Iother = 0;
+    if (!isFinite(eta)) eta = 0.8;
+    if (eta > 1) eta = 1;
+    if (eta < 0.05) eta = 0.05;
+    var hasCap = isFinite(C) && C > 0;
+    var head = Vs - N * Vf;
+    if (head <= 1e-9) {
+      out.textContent = "전원 전압 부족: V_supply " + Vs + " V ≤ N × V_f = " + N + " × " + Vf + " = " + ledNum(N * Vf, 2) + " V — LED에 전류가 흐르지 않습니다.";
+      if (hasCap && Iother > 0) {
+        hint.textContent = "LED 계산 불가. 추가 부하 " + Iother + " mA만 볼 때 예상 사용시간 " + ledDur((C * eta) / Iother) + " (η " + eta + ").";
+      } else {
+        hint.textContent = "V_supply를 N × V_f보다 크게 올리거나 직렬 LED 개수를 줄이세요.";
+      }
+      return;
+    }
+    var Rth = head / (If / 1000);
+    var r12 = ledSeriesUp(Rth, E12_VALS);
+    var r24 = ledSeriesUp(Rth, E24_VALS);
+    if (r12 === null || r24 === null) {
+      out.textContent = "저항값이 표준 범위(91 MΩ)를 넘습니다"; hint.textContent = "-"; return;
+    }
+    var i12 = head / r12 * 1000;
+    var i24 = head / r24 * 1000;
+    var p12 = i12 * i12 / 1000 * r12;
+    var p24 = i24 * i24 / 1000 * r24;
+    var rt12 = ledRating(p12);
+    var rt24 = ledRating(p24);
+    out.textContent =
+      "이론 R " + ledOhm(Rth) +
+      "  ·  E12 " + ledOhm(r12) + " → " + ledNum(i12, 2) + " mA (P " + ledNum(p12, 1) + " mW, " + rt12.label + ")" +
+      "  ·  E24 " + ledOhm(r24) + " → " + ledNum(i24, 2) + " mA (P " + ledNum(p24, 1) + " mW, " + rt24.label + ")";
+    var parts = [];
+    if (hasCap) {
+      var itot = i12 + Iother;
+      parts.push("E12 기준 배터리: (" + ledNum(C, 0) + " mAh × " + eta + ") ÷ (" + ledNum(i12, 2) + " + " + ledNum(Iother, 1) + ") mA ≈ " + ledDur((C * eta) / itot));
+    }
+    var warns = [];
+    if (head < 0.5) warns.push("여유 전압 " + head.toFixed(2) + " V로 작아 V_f·온도·전원 변동에 전류가 크게 흔들립니다");
+    if (rt12.limit === 0) warns.push("저항 소비전력 " + ledNum(p12, 0) + " mW — 1W 초과, 저항을 병렬·직렬로 나누세요");
+    else if (p12 * 2 > rt12.limit * 0.8) warns.push("E12 소비전력이 " + rt12.label + " 50% 디레이팅 한계의 80%를 넘음 — 한 단계 위 정격 권장");
+    if (Rth < 10) warns.push("저항이 " + ledOhm(Rth) + "로 작아 배선·접촉저항과 전원 변동에도 전류가 크게 바뀝니다");
+    if (warns.length) hint.textContent = (parts.length ? parts.join(" · ") + "  ·  " : "") + "주의: " + warns.join(" · ");
+    else hint.textContent = parts.length ? parts.join(" · ") : "배터리 용량을 넣으면 예상 사용시간을 계산합니다.";
+  }
+  ledColor.addEventListener("change", function () {
+    var v = parseFloat(ledColor.value);
+    if (v > 0) {
+      ledVf.value = v.toFixed(1);
+      calcLED();
+    }
+  });
+  ledVf.addEventListener("input", function () {
+    var v = parseFloat(ledVf.value);
+    var match = "0";
+    if (v === 2.0) match = "2.0";
+    else if (v === 2.1) match = "2.1";
+    else if (v === 2.8) match = "2.8";
+    else if (v === 3.0) match = "3.0";
+    ledColor.value = match;
+    calcLED();
+  });
+  ["led-vs", "led-n", "led-if", "led-cap", "led-eta", "led-other"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", calcLED);
+  });
+  calcLED();
 })();
 </script>
