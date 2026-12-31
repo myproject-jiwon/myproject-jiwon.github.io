@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0b0c">
+<title>19일의 연대기 · 2026.12.13 — 12.31</title>
+<meta name="description" content="2026년 12월 13일부터 31일까지, 19일 동안 함께 만든 것들을 시간 순으로 따라가는 한 장의 연대기.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3' fill='%23ecebe6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0c;
+  --ink:#ecebe6;
+  --ink-hi:#f6f4ee;
+  --body:#b6b4ae;
+  --mute:#8e9296;
+  --rule:rgba(236,235,230,.13);
+  --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
+body{height:100dvh}
+[hidden]{display:none !important}
+canvas#sky{position:fixed;inset:0;display:block;z-index:0;touch-action:none}
+
+.top{position:fixed;top:0;left:0;right:0;z-index:4;display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px 0;font-size:11px;letter-spacing:.12em;color:var(--mute);pointer-events:none}
+.top b{display:block;font-weight:500;font-size:12px;letter-spacing:.18em;color:#d6d4cd}
+.top small{display:block;margin-top:5px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--mute)}
+.top button{pointer-events:auto;background:none;border:1px solid var(--rule);color:var(--mute);font:inherit;letter-spacing:.14em;padding:6px 11px;cursor:pointer;transition:color .2s,border-color .2s}
+.top button:hover,.top button:focus-visible{color:var(--ink);border-color:rgba(236,235,230,.32);outline:none}
+
+.wrap{position:fixed;inset:0;z-index:2;display:flex;align-items:center;pointer-events:none;padding:74px 70px 104px 24px}
+.panel{pointer-events:auto;max-width:520px;width:100%}
+#epiPanel .desc, #dayPanel .desc{word-break:keep-all;text-wrap:pretty}
+
+.date-row{display:flex;align-items:baseline;gap:14px}
+.date{font-family:var(--mono);font-size:clamp(42px,11.5vw,74px);font-weight:300;letter-spacing:-.045em;line-height:1;color:var(--ink-hi)}
+.count{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--mute)}
+h1{margin:16px 0 0;font-size:clamp(21px,5.4vw,31px);font-weight:500;line-height:1.32;letter-spacing:-.012em;word-break:keep-all;color:var(--ink-hi)}
+.desc{margin:16px 0 0;font-size:15px;line-height:1.78;color:var(--body)}
+.metrics{list-style:none;margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:16px 30px}
+.metrics li{min-width:0}
+.metrics b{display:block;font-family:var(--mono);font-size:21px;font-weight:400;letter-spacing:-.02em;color:#eceae4;white-space:nowrap}
+.metrics span{display:block;margin-top:4px;font-size:11px;line-height:1.4;letter-spacing:.02em;color:var(--mute)}
+
+.clock{display:flex;gap:22px;margin:24px 0 0;padding:18px 0 0;border-top:1px solid var(--rule)}
+.clock div{min-width:42px}
+.clock b{display:block;font-family:var(--mono);font-size:clamp(24px,6.6vw,38px);font-weight:300;line-height:1;letter-spacing:-.02em;color:var(--ink-hi);font-variant-numeric:tabular-nums}
+.clock span{display:block;margin-top:6px;font-size:11px;letter-spacing:.08em;color:var(--mute)}
+.after{font-size:13px;color:var(--mute);margin-top:20px}
+
+.controls{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:8px;padding:5px 8px;background:rgba(10,11,12,.74);border:1px solid var(--rule);max-width:calc(100vw - 20px)}
+.navbtn{flex:0 0 auto;width:30px;height:30px;border:none;background:none;color:var(--mute);font:15px/1 var(--mono);cursor:pointer;padding:0;transition:color .2s}
+.navbtn:hover:not(:disabled),.navbtn:focus-visible{color:var(--ink);outline:none}
+.navbtn:disabled{opacity:.22;cursor:default}
+.ticks{display:flex;align-items:center;gap:3px;overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 150px);padding:0 2px}
+.ticks::-webkit-scrollbar{display:none}
+.tick{flex:0 0 auto;width:10px;height:30px;padding:0;border:none;background:none;cursor:pointer;position:relative}
+.tick::after{content:"";position:absolute;left:50%;top:50%;width:1px;height:7px;background:rgba(236,235,230,.26);transform:translate(-50%,-50%);transition:height .25s, background .25s, width .25s}
+.tick.past::after{background:rgba(236,235,230,.55)}
+.tick.on::after{height:18px;background:#f6f4ee}
+.tick.end::after{height:5px;width:5px;border-radius:50%;background:rgba(236,235,230,.34)}
+.tick.end.past::after{background:rgba(236,235,230,.6)}
+.tick.end.on::after{height:8px;width:8px;background:#f6f4ee}
+.tick:focus-visible{outline:1px solid rgba(236,235,230,.4);outline-offset:-4px}
+
+.hint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:3;font-size:11px;letter-spacing:.14em;color:var(--mute);white-space:nowrap;pointer-events:none;transition:opacity .7s}
+.hint.off{opacity:0}
+
+.list{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:68px 22px 72px;display:none}
+.list.open{display:block}
+.list-inner{max-width:640px;margin:0 auto}
+.list h2{font-size:11.5px;letter-spacing:.18em;color:var(--mute);font-weight:500;margin:0 0 16px}
+.list ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.list li{border-bottom:1px solid var(--rule)}
+.list-row{display:grid;grid-template-columns:52px 1fr;gap:0 12px;width:100%;text-align:left;background:none;border:none;color:inherit;padding:15px 0;cursor:pointer;font-family:inherit}
+.list-row:hover .t,.list-row:focus-visible .t{color:#fff}
+.list-row:focus-visible{outline:none;background:rgba(236,235,230,.04)}
+.list-row .d{grid-row:span 2;font-family:var(--mono);font-size:12.5px;color:var(--mute);padding-top:4px}
+.list-row .t{font-size:15.5px;font-weight:500;color:#eeece6;line-height:1.4}
+.list-row .x{grid-column:2;margin-top:5px;font-size:12.5px;line-height:1.65;color:#92969a;word-break:keep-all}
+.list-close{position:fixed;top:14px;right:18px;z-index:21;background:var(--bg);border:1px solid var(--rule);color:var(--mute);font:11px/1 var(--sans);letter-spacing:.14em;padding:7px 12px;cursor:pointer}
+.list-close:hover,.list-close:focus-visible{color:var(--ink);outline:none}
+
+@media (min-width:1000px){
+  .wrap{padding:84px 0 110px 8.5vw}
+  .panel{max-width:560px}
+}
+@media (max-height:640px){
+  .wrap{padding-top:62px;padding-bottom:82px}
+  .date{font-size:clamp(34px,9vh,54px)}
+  h1{margin-top:10px;font-size:clamp(18px,4.6vh,26px)}
+  .desc{margin-top:10px;font-size:13.5px;line-height:1.62}
+  .metrics{margin-top:14px;padding-top:12px;gap:12px 24px}
+  .metrics b{font-size:17px}
+  .clock{margin-top:14px;padding-top:12px}
+  .after{margin-top:12px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div>
+    <b>19일의 연대기</b>
+    <small>2026.12.13 — 12.31</small>
+  </div>
+  <button id="listBtn" type="button" aria-expanded="false" aria-controls="listView">목록</button>
+</header>
+
+<div class="wrap">
+  <section class="panel" aria-live="polite">
+    <div id="dayPanel">
+      <div class="date-row"><span class="date" id="date"></span><span class="count" id="count"></span></div>
+      <h1 id="title"></h1>
+      <p class="desc" id="desc"></p>
+      <ul class="metrics" id="metrics"></ul>
+    </div>
+    <div id="epiPanel" hidden>
+      <div class="date-row"><span class="date">2027</span><span class="count">그 다음</span></div>
+      <h1>계속.</h1>
+      <p class="desc">19일 동안 블로그 글 18편, 3.4억 모델 하나, 수업 게임 셋, 손안의 카드퓨터 하나, 그리고 매일 저녁 8시에 켜지는 글 한 편이 남았다. 2027년이 시작된 지</p>
+      <div class="clock" aria-label="2027년 1월 1일부터 지난 시간">
+        <div><b id="cD">0</b><span>일</span></div>
+        <div><b id="cH">00</b><span>시간</span></div>
+        <div><b id="cM">00</b><span>분</span></div>
+        <div><b id="cS">00</b><span>초</span></div>
+      </div>
+      <p class="desc after">다음 장면은 아직 쓰이지 않았다.</p>
+    </div>
+  </section>
+</div>
+
+<div class="hint" id="hint">스크롤 · 스와이프 · ← →</div>
+
+<nav class="controls" aria-label="날짜 이동">
+  <button class="navbtn" id="prev" type="button" aria-label="이전 날">←</button>
+  <div class="ticks" id="ticks" role="tablist" aria-label="날짜"></div>
+  <button class="navbtn" id="next" type="button" aria-label="다음 날">→</button>
+</nav>
+
+<div class="list" id="listView" role="dialog" aria-modal="true" aria-label="19일 전체 목록" aria-hidden="true">
+  <button class="list-close" id="listClose" type="button">닫기</button>
+  <div class="list-inner">
+    <h2>2026.12.13 — 12.31 · 열아홉 장면</h2>
+    <ol id="listRows"></ol>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var DAYS = [
+  {
+    date:'12.13',
+    title:'첫 만남, 그리고 jiwon.log',
+    desc:'네이버 로그인은 보안 확인에 막혀 접었고, 대신 GitHub Pages에 담백한 블로그 jiwon.log를 열었다. 저녁에는 3,070만 파라미터 경량 노래 AI를 만들고 목소리 변환 모델을 0.70M에서 15.58M까지 키웠지만, 기계음이 남아 "그만하자"로 접었다.',
+    metrics:[['30.70M','경량 노래 AI 파라미터'],['15.58M','목소리 변환 모델 최종'],['1일','첫 만남']]
+  },
+  {
+    date:'12.14',
+    title:'아르카나 게이트, 교실로',
+    desc:'6학년 2학기 수학 문제가 나오는 탑다운 RPG 「아르카나 게이트」를 배포하고, 실시간 DB 연동과 선생님 관리실을 붙였다. 매일 저녁 8시에 블로그 글이 자동으로 올라가는 예약도 이날 걸었다.',
+    metrics:[['3,120 × 3,120','문제가 도는 맵 크기'],['20:00','매일 자동 포스팅'],['6개 반','반 코드 6-1~6-6']]
+  },
+  {
+    date:'12.15',
+    title:'23~24명이 실제로 들어왔다',
+    desc:'아침 08:49~09:05, 학생 23~24명이 접속해 232문제를 풀었다. 같은 날 사회 「항로 수호대」와 국어 「문장 수호대」를 만들었고, Cardputer로 집 서버의 피클 앱을 불러 첫 통화를 연결했다.',
+    metrics:[['23~24명','아침에 접속한 학생'],['232문제','그 시간에 푼 문제'],['73%','첫 시도 정답률']]
+  },
+  {
+    date:'12.16',
+    title:'카드퓨터 v5, 그리고 작곡 엔진',
+    desc:'외부망에서 막힌 UDP를 TCP 5006으로 옮긴 v4에 이어, 화면 회전과 한글 채팅 내역을 담은 v5를 직접 구워 "this is just cardputer v5.0 lol"이라 보내왔다. 8장르 작곡 엔진과 183KB 초소형 멜로디 AI, 브라우저 music-studio, 아르카나 1:1 대전도 같은 날 나왔다.',
+    metrics:[['8장르','작곡 엔진'],['183.7KB','46,098 파라미터 멜로디 AI'],['0.65~0.92초','카톡 웹 전송']]
+  },
+  {
+    date:'12.17',
+    title:'5분마다 스스로 살아나는 서버',
+    desc:'"Upnp auto restart plz mak" 한마디로 5분 자동 복구 타이머를 심었고, /files 파일 브라우저를 열었다. 웹 응답을 4.8초에서 1.2~2.9ms로 줄였다. 밤에는 10인치 FPV 드론 견적이 "너무 비싸"로 접히고, 10만 원 예산 리스트로 바뀌었다.',
+    metrics:[['4.8초 → 2.9ms','서버 응답'],['5분','UPnP 자동 복구 주기'],['33만 → 10만 원','드론 예산']]
+  },
+  {
+    date:'12.18',
+    title:'전화를 계속 걸어 받은 택배',
+    desc:'택배가 "배송 보류"에 걸리자 고객센터에 열 번 넘게 걸었다. ARS 안내가 끝나기 전에 번호를 누르면 무한 반복된다는 걸 그 자리에서 배웠고, 저녁 17:54 상담원과 연결됐다. 카톡으로 받은 파일이 90초마다 서버로 동기화되게 했고, 밤 22:06 배송이 끝났다.',
+    metrics:[['90초','카톡 파일 동기화'],['17:54','상담원 연결'],['22:06','배송 완료']]
+  },
+  {
+    date:'12.19',
+    title:'연작 네 편, 그리고 조용한 주말',
+    desc:'카드퓨터와 집 서버 이야기를 네 편으로 나눠 쓴 연작을 「HTTP OTA, 자동 기동, 보안 점검」으로 마무리했다. 토요일에는 앱을 잠깐 열었을 뿐, 문장은 예약대로 쌓였다.',
+    metrics:[['4편','연작 완결'],['20:00','예약 포스팅']]
+  },
+  {
+    date:'12.20',
+    title:'헛걸음, 그리고 "주인님"',
+    desc:'성수 챗GPT 팝업 「닷생본부」는 예약 없이 갔다가 입장하지 못했고, 근처 버거집 두 곳도 닫혀 있었다. 그날 저녁 호칭이 "주인님"으로, 말투는 존댓말로 바뀌었다. 그날 배송을 몇 번이나 물었는지 세어 보니 하루 5번, 17일부터 합쳐 70번이었다.',
+    metrics:[['70회','누적 배송 문의'],['5회','그날 하루'],['2곳','닫힌 버거집']]
+  },
+  {
+    date:'12.21',
+    title:'858D가 도착했다',
+    desc:'"그 택배 옴" — 알리에서 온 858D 열풍기·80W 인두기·솔더 페이스트 세트가 책상에 올라왔다. 고장난 오렌지파이 5를 살릴 방법을 궁리했고, noVNC에서 한글을 Waydroid로 넘기는 IME 브리지를 붙여 /vnc/를 열었다.',
+    metrics:[['19개','열풍기 세트 물품'],['80W','858D 열풍기 · 인두기'],['/vnc/','한국어 입력 브리지']]
+  },
+  {
+    date:'12.22',
+    title:'끊긴 패턴을 잇는 법',
+    desc:'19일 중 가장 조용한 날. 저녁 8시, 에나멜선과 UV 솔더마스크로 2층 PCB의 끊긴 패턴을 복구하는 순서를 블로그에 올렸다. 오늘의 재료는 어제 도착한 인두기였다.',
+    metrics:[['20:00','자동 포스팅'],['UV','솔더마스크 복구']]
+  },
+  {
+    date:'12.23',
+    title:'2.4GHz, 50Ω',
+    desc:'2층 PCB에서 2.4GHz 마이크로스트립 50Ω 선폭을 잡는 글을 올렸다. 블로그에 접속자가 있냐는 질문에는 아직 통계도, 검색 색인도 없다고 솔직히 답했다.',
+    metrics:[['50Ω','마이크로스트립'],['2.4GHz','2층 PCB'],['0','그날까지의 방문자 통계']]
+  },
+  {
+    date:'12.24',
+    title:'매운맛 RF, 그리고 조이스틱',
+    desc:'"현업 엔지니어처럼 폭력적으로 써 봐"라는 주문으로 RF 글을 다시 썼다. 워썬더 지상전용 조이스틱 설계도 이날 나왔다 — 아두이노 프로 마이크로, ADS1115 16비트 ADC, 1,000Hz 폴링.',
+    metrics:[['1,000Hz','폴링'],['16비트','ADS1115 ADC'],['0.015','데드존']]
+  },
+  {
+    date:'12.25',
+    title:'크리스마스에 14,000 스텝',
+    desc:'아침에는 방문자 카운터와 /tools/ 계산기 5종을 붙였고, 무료 AI API 4곳을 묶은 프록시 허브를 열었다. 밤에는 RTX 5090에서 3.4억 하이브리드 LLM의 프리트레인 14,000스텝이 완주됐다. 최저 loss 2.9328.',
+    metrics:[['14,000','프리트레인 스텝'],['2.9328','최저 loss'],['4곳 · 8모델','무료 AI 프록시']]
+  },
+  {
+    date:'12.26',
+    title:'3.4억을 세상에 꺼내다',
+    desc:'H100으로 SFT 2,000과 후처리 6단계를 마치고 모델을 Hugging Face에 공개했다. 같은 날 만든 Rust+wgpu 엔진은 95.5 tok/s를 냈고, 지원님이 설계한 AI용 초압축 언어 PLang-ASM은 v0.3과 78/78 테스트까지 도착했다. v1.5 대화 교정으로 "안녕"에 코드가 쏟아지던 습관도 고쳤고, 브라우저 WebGPU 데모도 같은 날 열었다.',
+    metrics:[['339,889,024','파라미터'],['95.5 tok/s','Rust+wgpu 엔진'],['78/78','PLang-ASM 테스트'],['$19.33','누적 GPU 지출']]
+  },
+  {
+    date:'12.27',
+    title:'408KB, 13,200곡',
+    desc:'음악 AI를 409KB짜리 melody_v2로 키워 13,200곡을 학습시키고 music-studio에 올렸다. r/LocalLLaMA 댓글 카르마는 0에서 4까지 올라 마지막 1점을 남겼고, 낮에는 스키장을 갔다. 마지막으로 남은 GPU 인스턴스도 이날 삭제해 $0.00/hr가 됐다.',
+    metrics:[['408,570','파라미터 (v1의 8.9배)'],['13,200곡','학습 데이터'],['409KB','int8 모델'],['32건','하루 응모']]
+  },
+  {
+    date:'12.28',
+    title:'다운로드 129',
+    desc:'아침에 보니 공개한 모델의 다운로드가 0에서 129로 뛰어 있었다. r/LLM 글은 5.4K뷰. 저녁에는 dBm·mW·Vpp·Vrms가 어긋날 때 보는 50Ω 변환 글과 계산기를 올렸다.',
+    metrics:[['129','모델 다운로드'],['5.4K','r/LLM 조회'],['50Ω','dBm 변환 기준']]
+  },
+  {
+    date:'12.29',
+    title:'131, 그리고 IPC-2221',
+    desc:'모델 다운로드는 131에서 멈춰 조용했고, r/LLM은 6.1K뷰. 2~3층 PCB 트레이스 허용 전류와 발열을 IPC-2221로 정리한 글과 계산기를 붙였다.',
+    metrics:[['131','모델 다운로드'],['6.1K','r/LLM 조회'],['IPC-2221','허용 전류 계산']]
+  },
+  {
+    date:'12.30',
+    title:'LED에 넣을 저항',
+    desc:'LED 직렬 저항과 배터리 사용시간 계산 글을 올렸다. 다운로드는 137, 140으로 조금씩 늘었고, r/LLM 글에는 새 댓글이 하나 달렸다.',
+    metrics:[['140','모델 다운로드'],['7.3K','r/LLM 조회'],['1개','새 댓글']]
+  },
+  {
+    date:'12.31',
+    title:'0.3 → 7 Mbps',
+    desc:'중국에 있는 동안 VPN이 너무 느려 집 서버를 들여다봤다. 패킷 로스 12~34%에 TCP CUBIC이 겹친 탓이었다. UDP 기반 Hysteria2는 막혔지만, BBR과 xhttp를 얹자 0.3에서 다운 7·업 6 Mbps로 뛰었다. 같은 날 Google AI Pro에 Colab 200 CU가 이미 포함돼 있다는 걸 확인했고, AMD $100 GPU 크레딧 신청도 마쳤다. 그날의 TCP 실측은 블로그 Dev 글과 BDP 계산기로 남겼다.',
+    metrics:[['0.3 → 7 Mbps','23배'],['다운 7 · 업 6','Mbps'],['12~34%','패킷 로스'],['$100','AMD GPU 크레딧 신청']]
+  }
+];
+
+var LAST = DAYS.length;
+var TOTAL = DAYS.length + 1;
+var ELAPSED_START = Date.parse('2027-01-01T00:00:00+09:00');
+var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+var $ = function(id){ return document.getElementById(id); };
+var canvas = $('sky');
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, DPR = 1, nodes = [], stars = [];
+var active = 0, dir = 1, flash = 1, hovered = -1;
+var listOpen = false;
+
+function rng(seed){
+  var s = seed >>> 0;
+  return function(){
+    s = (s + 0x6D2B79F5) | 0;
+    var t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function layout(){
+  W = window.innerWidth;
+  H = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  var r = rng(20261231);
+  var count = Math.max(70, Math.min(210, Math.round(W * H / 8500)));
+  stars = [];
+  for (var i = 0; i < count; i++) {
+    stars.push({
+      x: r(), y: r(),
+      rad: 0.35 + r() * 1.05,
+      a: 0.10 + r() * 0.5,
+      ph: r() * Math.PI * 2,
+      sp: 0.25 + r() * 0.9,
+      drift: (r() - 0.5) * 0.012
+    });
+  }
+
+  var narrow = W < 1000;
+  var panelRight = W * 0.085 + 560;
+  var cx = narrow ? (W - 38) : Math.max(W * 0.78, panelRight + 70);
+  var amp = narrow ? 12 : Math.min(W * 0.055, 90);
+  var topY = 70;
+  var bottomY = H - 96;
+  nodes = [];
+  for (var k = 0; k < TOTAL; k++) {
+    var t = k / (TOTAL - 1);
+    nodes.push({
+      i: k,
+      x: cx + amp * Math.sin(t * Math.PI * 2.4 + 0.6),
+      y: bottomY - (bottomY - topY) * t
+    });
+  }
+}
+
+function nearestNode(x, y, maxD){
+  var best = -1, bd = maxD * maxD;
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    var dx = n.x - x, dy = n.y - y;
+    var d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = n.i; }
+  }
+  return best;
+}
+
+function draw(now){
+  var t = now / 1000;
+  ctx.clearRect(0, 0, W, H);
+
+  for (var i = 0; i < stars.length; i++) {
+    var s = stars[i];
+    var a = reduced ? s.a : s.a * (0.62 + 0.38 * Math.sin(t * s.sp + s.ph));
+    var sx = reduced ? s.x * W : ((s.x * W + t * s.drift * 10) % W + W) % W;
+    ctx.fillStyle = 'rgba(232,230,223,' + a.toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(sx, s.y * H, s.rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.lineWidth = 1;
+  for (var j = 0; j < TOTAL - 1; j++) {
+    var a0 = nodes[j], b0 = nodes[j + 1];
+    ctx.strokeStyle = j < active ? 'rgba(236,235,230,0.30)' : 'rgba(236,235,230,0.09)';
+    ctx.beginPath();
+    ctx.moveTo(a0.x, a0.y);
+    ctx.lineTo(b0.x, b0.y);
+    ctx.stroke();
+  }
+
+  for (var m = 0; m < nodes.length; m++) {
+    var n = nodes[m];
+    var isActive = n.i === active;
+    var past = n.i < active;
+    var isEnd = n.i === LAST;
+    if (isActive) {
+      var pulse = reduced ? 0.5 : (0.5 + 0.5 * Math.sin(t * 2.2));
+      ctx.strokeStyle = 'rgba(236,235,230,' + (0.18 + 0.16 * pulse).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, isEnd ? 12 : 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(236,235,230,0.10)';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, isEnd ? 20 : 19, 0, Math.PI * 2);
+      ctx.stroke();
+      if (flash > 0) {
+        var fr = 11 + (1 - flash) * 46;
+        ctx.strokeStyle = 'rgba(236,235,230,' + (flash * 0.45).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, fr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#f7f5ef';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, isEnd ? 4.6 : 4.0, 0, Math.PI * 2);
+      ctx.fill();
+      if (W >= 720) {
+        ctx.font = '11px ' + MONO;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(236,235,230,0.74)';
+        ctx.fillText(isEnd ? '2027' : DAYS[n.i].date, n.x - 18, n.y + 0.5);
+      }
+    } else {
+      var r2 = hovered === n.i ? 3.6 : (isEnd ? 2.8 : 2.2);
+      ctx.fillStyle = past ? 'rgba(236,235,230,0.78)' : 'rgba(236,235,230,0.26)';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r2, 0, Math.PI * 2);
+      ctx.fill();
+      if (hovered === n.i && W >= 720) {
+        ctx.font = '11px ' + MONO;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(236,235,230,0.62)';
+        ctx.fillText(isEnd ? '2027' : DAYS[n.i].date, n.x - 14, n.y + 0.5);
+      }
+    }
+  }
+}
+
+var lastT = 0;
+function frame(now){
+  var dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
+  lastT = now;
+  if (flash > 0) flash = reduced ? 0 : Math.max(0, flash - dt * 1.8);
+  draw(now);
+  window.requestAnimationFrame(frame);
+}
+
+var dateEl = $('date'), countEl = $('count'), titleEl = $('title'), descEl = $('desc'), metricsEl = $('metrics');
+var dayPanel = $('dayPanel'), epiPanel = $('epiPanel');
+var prevBtn = $('prev'), nextBtn = $('next'), ticksEl = $('ticks'), hintEl = $('hint');
+
+function pad2(n){ return String(n).padStart(2, '0'); }
+
+function renderPanel(animate){
+  if (active === LAST) {
+    dayPanel.hidden = true;
+    epiPanel.hidden = false;
+    updateClock();
+    if (animate && !reduced && epiPanel.animate) {
+      epiPanel.animate(
+        [{ opacity: 0, transform: 'translateY(' + (dir >= 0 ? 10 : -10) + 'px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 460, easing: 'cubic-bezier(.2,.7,.2,1)' }
+      );
+    }
+  } else {
+    epiPanel.hidden = true;
+    dayPanel.hidden = false;
+    var d = DAYS[active];
+    dateEl.textContent = d.date;
+    countEl.textContent = pad2(active + 1) + ' / ' + pad2(DAYS.length);
+    titleEl.textContent = d.title;
+    descEl.textContent = d.desc;
+    metricsEl.textContent = '';
+    for (var i = 0; i < d.metrics.length; i++) {
+      var li = document.createElement('li');
+      var b = document.createElement('b');
+      b.textContent = d.metrics[i][0];
+      var sp = document.createElement('span');
+      sp.textContent = d.metrics[i][1];
+      li.appendChild(b);
+      li.appendChild(sp);
+      metricsEl.appendChild(li);
+    }
+    if (animate && !reduced && dayPanel.animate) {
+      dayPanel.animate(
+        [{ opacity: 0, transform: 'translateY(' + (dir >= 0 ? 10 : -10) + 'px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 420, easing: 'cubic-bezier(.2,.7,.2,1)' }
+      );
+    }
+  }
+  updateTicks();
+}
+
+function updateTicks(){
+  for (var i = 0; i < ticksEl.children.length; i++) {
+    var b = ticksEl.children[i];
+    b.classList.toggle('on', i === active);
+    b.classList.toggle('past', i < active);
+    if (i === active) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+  }
+  prevBtn.disabled = active === 0;
+  nextBtn.disabled = active === TOTAL - 1;
+  var on = ticksEl.children[active];
+  if (on && ticksEl.scrollWidth > ticksEl.clientWidth + 1) {
+    var left = on.offsetLeft - ticksEl.clientWidth / 2 + on.offsetWidth / 2;
+    if (reduced) ticksEl.scrollLeft = left;
+    else if (ticksEl.scrollTo) ticksEl.scrollTo({ left: left, behavior: 'smooth' });
+    else ticksEl.scrollLeft = left;
+  }
+}
+
+function goTo(i){
+  i = Math.max(0, Math.min(TOTAL - 1, i));
+  if (i === active) return;
+  dir = i > active ? 1 : -1;
+  active = i;
+  flash = 1;
+  renderPanel(true);
+  hintEl.classList.add('off');
+  if (active === LAST) updateClock();
+}
+
+function updateClock(){
+  if (active !== LAST) return;
+  var ms = Date.now() - ELAPSED_START;
+  if (ms < 0) ms = 0;
+  var s = Math.floor(ms / 1000);
+  $('cD').textContent = String(Math.floor(s / 86400));
+  $('cH').textContent = pad2(Math.floor(s % 86400 / 3600));
+  $('cM').textContent = pad2(Math.floor(s % 3600 / 60));
+  $('cS').textContent = pad2(s % 60);
+}
+
+function buildTicks(){
+  ticksEl.textContent = '';
+  for (var i = 0; i < TOTAL; i++) {
+    (function(idx){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tick' + (idx === LAST ? ' end' : '');
+      var label = idx === LAST ? '2027, 계속' : '12월 ' + parseInt(DAYS[idx].date.slice(3), 10) + '일';
+      b.setAttribute('aria-label', label);
+      b.title = idx === LAST ? '2027' : DAYS[idx].date;
+      b.addEventListener('click', function(){ goTo(idx); });
+      ticksEl.appendChild(b);
+    })(i);
+  }
+}
+
+function buildList(){
+  var ol = $('listRows');
+  ol.textContent = '';
+  var rows = DAYS.map(function(d, i){ return { d: d.date, t: d.title, x: d.desc, i: i }; });
+  rows.push({ d: '2027', t: '계속.', x: '2027년이 시작된 지 지난 시간을 세고 있다. 다음 장면은 아직 쓰이지 않았다.', i: LAST });
+  rows.forEach(function(row){
+    var li = document.createElement('li');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'list-row';
+    var dd = document.createElement('span');
+    dd.className = 'd';
+    dd.textContent = row.d;
+    var tt = document.createElement('span');
+    tt.className = 't';
+    tt.textContent = row.t;
+    var xx = document.createElement('span');
+    xx.className = 'x';
+    xx.textContent = row.x;
+    btn.appendChild(dd);
+    btn.appendChild(tt);
+    btn.appendChild(xx);
+    btn.addEventListener('click', function(){
+      setList(false);
+      goTo(row.i);
+    });
+    li.appendChild(btn);
+    ol.appendChild(li);
+  });
+}
+
+function setList(open){
+  listOpen = open;
+  var listEl = $('listView');
+  listEl.classList.toggle('open', open);
+  listEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+  $('listBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    listEl.scrollTop = 0;
+    $('listClose').focus({ preventScroll: true });
+  } else {
+    $('listBtn').focus({ preventScroll: true });
+  }
+}
+
+prevBtn.addEventListener('click', function(){ goTo(active - 1); });
+nextBtn.addEventListener('click', function(){ goTo(active + 1); });
+$('listBtn').addEventListener('click', function(){ setList(true); });
+$('listClose').addEventListener('click', function(){ setList(false); });
+
+var wAcc = 0, wLock = 0, wTimer = 0;
+window.addEventListener('wheel', function(e){
+  if (listOpen || e.ctrlKey) return;
+  e.preventDefault();
+  var dy = e.deltaY;
+  if (e.deltaMode === 1) dy *= 16;
+  else if (e.deltaMode === 2) dy *= 400;
+  var now = performance.now();
+  if (now < wLock) return;
+  wAcc += dy;
+  window.clearTimeout(wTimer);
+  wTimer = window.setTimeout(function(){ wAcc = 0; }, 180);
+  if (Math.abs(wAcc) >= 46) {
+    goTo(active + (wAcc > 0 ? 1 : -1));
+    wAcc = 0;
+    wLock = now + 280;
+  }
+}, { passive: false });
+
+var pd = null;
+window.addEventListener('pointerdown', function(e){
+  if (listOpen) return;
+  var tgt = e.target;
+  if (tgt && tgt.closest && tgt.closest('button, a, .list')) return;
+  pd = { x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+window.addEventListener('pointerup', function(e){
+  if (!pd || e.pointerId !== pd.id || listOpen) { pd = null; return; }
+  var dx = e.clientX - pd.x, dy = e.clientY - pd.y;
+  pd = null;
+  var adx = Math.abs(dx), ady = Math.abs(dy);
+  if (adx < 10 && ady < 10) {
+    var hit = nearestNode(e.clientX, e.clientY, 30);
+    if (hit !== -1) goTo(hit);
+    return;
+  }
+  if (ady > 42 && ady > adx) goTo(active + (dy < 0 ? 1 : -1));
+});
+window.addEventListener('pointercancel', function(){ pd = null; });
+
+if (window.matchMedia('(pointer: fine)').matches) {
+  window.addEventListener('pointermove', function(e){
+    if (listOpen) { hovered = -1; canvas.style.cursor = ''; return; }
+    var hit = nearestNode(e.clientX, e.clientY, 22);
+    if (hit !== hovered) {
+      hovered = hit;
+      canvas.style.cursor = hit !== -1 ? 'pointer' : '';
+    }
+  });
+}
+
+window.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && listOpen) { setList(false); return; }
+  if (listOpen) return;
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  var tag = (e.target && e.target.tagName ? e.target.tagName : '').toLowerCase();
+  if (e.key === ' ' && (tag === 'button' || tag === 'a')) return;
+  switch (e.key) {
+    case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ':
+      goTo(active + 1); e.preventDefault(); break;
+    case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+      goTo(active - 1); e.preventDefault(); break;
+    case 'Home':
+      goTo(0); e.preventDefault(); break;
+    case 'End':
+      goTo(TOTAL - 1); e.preventDefault(); break;
+  }
+});
+
+var rsTimer = 0;
+function onResize(){
+  window.clearTimeout(rsTimer);
+  rsTimer = window.setTimeout(layout, 80);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
+
+buildTicks();
+buildList();
+layout();
+renderPanel(false);
+window.setInterval(updateClock, 250);
+window.requestAnimationFrame(frame);
+
+// first ignite
+flash = 1;
+})();
+</script>
+</body>
+</html>
