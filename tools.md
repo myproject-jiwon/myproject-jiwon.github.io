@@ -164,6 +164,19 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
       <p class="tool-out" id="led-out">-</p>
       <p class="tool-note" id="led-hint">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>TCP BDP · 버퍼 · 처리량 상한 계산기</h2>
+      <p class="tool-note">BDP = 대역폭 × RTT / 8로 한 RTT 동안 파이프에 있어야 할 양을 구하고, 2×BDP 기준 권장 <code>rmem_max</code>/<code>wmem_max</code>, Mathis 식 단일 TCP 상한(<code>MSS / (RTT·√p) × 1.22</code>), 리눅스 기본 212 KB 버퍼 기준 상한을 함께 봅니다. MSS 1460은 이더넷 MTU 1500에서 IPv4·TCP 헤더 40 B를 뺀 값이고, PPPoE·VPN(WireGuard/OpenVPN) 구간이면 MTU가 1500 아래로 내려가 1300~1380 B로 보는 게 보수적입니다.</p>
+      <div class="tool-grid">
+        <label>목표 대역폭 (Mbps)<input id="tcp-bw" type="number" step="0.1" min="0" value="10"></label>
+        <label>왕복 지연 RTT (ms)<input id="tcp-rtt" type="number" step="1" min="0" value="100"></label>
+        <label>패킷 로스율 (%, 0~30)<input id="tcp-loss" type="number" step="0.1" min="0" max="30" value="1"></label>
+        <label>MSS (bytes)<input id="tcp-mss" type="number" step="10" min="64" value="1460"></label>
+      </div>
+      <p class="tool-out" id="tcp-out">-</p>
+      <p class="tool-note" id="tcp-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -651,5 +664,69 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
     document.getElementById(id).addEventListener("input", calcLED);
   });
   calcLED();
+
+  function tcpCore(bwMbps, rttMs, lossPct, mss) {
+    var rttS = rttMs / 1000;
+    var bdpBytes = bwMbps * 1e6 * rttS / 8;
+    var bufRaw = Math.max(2 * bdpBytes, 262144);
+    var bufBytes = Math.ceil(bufRaw / 4096) * 4096;
+    var p = lossPct / 100;
+    var mathisMbps = p > 0 ? (mss / rttS) * 1.22 / Math.sqrt(p) * 8 / 1e6 : null;
+    var bufCapMbps = 212992 / rttS * 8 / 1e6;
+    var singleCapMbps = mathisMbps === null ? bufCapMbps : Math.min(mathisMbps, bufCapMbps);
+    return { bdpBytes: bdpBytes, bufBytes: bufBytes, mathisMbps: mathisMbps, bufCapMbps: bufCapMbps, singleCapMbps: singleCapMbps };
+  }
+  function tcpNum(v, d) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function tcpBytes(v) {
+    if (v >= 1048576) return tcpNum(v / 1048576, 1) + " MiB";
+    if (v >= 1024) return tcpNum(v / 1024, 1) + " KiB";
+    return tcpNum(v, 0) + " B";
+  }
+  function tcpMbps(v) {
+    if (v >= 100) return tcpNum(v, v >= 1000 ? 0 : 1) + " Mbps";
+    if (v >= 1) return tcpNum(v, 2) + " Mbps";
+    if (v >= 0.001) return tcpNum(v, 3) + " Mbps";
+    return tcpNum(v * 1000, 1) + " kbps";
+  }
+  function calcTCP() {
+    var bw = parseFloat(document.getElementById("tcp-bw").value);
+    var rtt = parseFloat(document.getElementById("tcp-rtt").value);
+    var loss = parseFloat(document.getElementById("tcp-loss").value);
+    var mss = parseFloat(document.getElementById("tcp-mss").value);
+    var out = document.getElementById("tcp-out");
+    var hint = document.getElementById("tcp-hint");
+    if (!(isFinite(bw) && bw > 0 && isFinite(rtt) && rtt > 0 && isFinite(loss) && loss >= 0 && loss <= 100 && isFinite(mss) && mss >= 64)) {
+      out.textContent = "-"; hint.textContent = "-"; return;
+    }
+    var r = tcpCore(bw, rtt, loss, mss);
+    var bwText = bw.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+    var mathisText = r.mathisMbps === null ? "무제한 (로스 0% — 링크·버퍼가 상한)" : tcpMbps(r.mathisMbps);
+    out.textContent =
+      "BDP " + tcpNum(Math.round(r.bdpBytes), 0) + " B (" + tcpBytes(r.bdpBytes) + ")" +
+      "  ·  권장 버퍼 " + tcpBytes(r.bufBytes) + " (" + tcpNum(r.bufBytes, 0) + " B)" +
+      "  ·  Mathis 상한 " + mathisText +
+      "  ·  기본 212 KB 버퍼 기준 상한 " + tcpMbps(r.bufCapMbps) +
+      "  ·  단일 TCP 실효 상한 " + tcpMbps(r.singleCapMbps);
+    var notes = ["sysctl: net.core.rmem_max=" + r.bufBytes + " net.core.wmem_max=" + r.bufBytes];
+    if (r.mathisMbps !== null) {
+      if (r.mathisMbps < bw) {
+        notes.push("목표 " + bwText + " Mbps는 Mathis 상한(" + tcpMbps(r.mathisMbps) + ")의 " + tcpNum(bw / r.mathisMbps, 1) + "배 — 단일 TCP로는 못 닿는다");
+      } else {
+        notes.push("Mathis 상한이 목표 " + bwText + " Mbps 안쪽 — 버퍼와 혼잡제어만 맞으면 닿을 수 있다");
+      }
+      if (loss >= 5) notes.push("로스 " + tcpNum(loss, 1) + "% — CUBIC은 손실마다 cwnd가 2~7까지 붕괴해 Mathis 상한보다도 낮게 고정된다. BBR + fq · 병렬 연결 · 분할 전송(SplitHTTP) 검토");
+      if (loss > 30) notes.push("로스 30% 초과 구간 — 계산기는 열어 두지만 실측 튜닝 범위 밖");
+    } else {
+      notes.push("로스 0% — 상한은 링크 대역폭과 버퍼(BDP)다");
+    }
+    if (r.bdpBytes > 212992) notes.push("BDP(" + tcpBytes(r.bdpBytes) + ")가 기본 212 KB 버퍼보다 커서 버퍼만으로도 단일 연결이 목표를 못 채운다");
+    hint.textContent = notes.join("  ·  ");
+  }
+  ["tcp-bw", "tcp-rtt", "tcp-loss", "tcp-mss"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", calcTCP);
+  });
+  calcTCP();
 })();
 </script>
