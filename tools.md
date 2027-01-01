@@ -177,6 +177,30 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
       <p class="tool-out" id="tcp-out">-</p>
       <p class="tool-note" id="tcp-hint">-</p>
     </div>
+
+    <div class="tool-block">
+      <h2>복소 극점 공진기 (LRU / ResState) 반감기 · 위상 계산기</h2>
+      <p class="tool-note">상태 갱신 <code>h_t = r·e^(iω)·h_(t−1) + B·x_t</code>에서 극점 하나가 1토큰마다 진폭을 얼마나 줄이고(<code>r</code>) 위상을 얼마나 돌리는지(<code>ω</code>) 봅니다. 반감기는 진폭이 절반(0.5)이 될 때까지의 토큰 수이고, 1% 소멸은 진폭이 0.01 아래로 내려가는 토큰 수(<code>−ln(100)/ln r</code>)입니다. 극점 하나만 보는 계산이며 입력 의존 회전(<code>Δθ</code>)이나 여러 극점의 합은 들어 있지 않습니다.</p>
+      <div class="tool-grid">
+        <label>극점 반지름 r (0.01 ~ 0.9999)<input id="pole-r" type="number" step="0.001" min="0.01" max="0.9999" value="0.98"></label>
+        <label>각주파수 ω (rad/token, 0 ~ π)<input id="pole-w" type="number" step="0.01" min="0" max="3.1416" value="0.5"></label>
+        <label>토큰 길이 L<input id="pole-l" type="number" step="1" min="1" value="64"></label>
+      </div>
+      <p class="tool-out" id="pole-out">-</p>
+      <p class="tool-note" id="pole-hint">-</p>
+      <svg class="pole-svg" viewBox="0 0 220 200" role="img" aria-label="단위원 |z| = 1 위 현재 극점 z = r·e^(iω) 위치">
+        <line x1="10" y1="100" x2="210" y2="100" stroke="currentColor" stroke-width="1" opacity=".35"></line>
+        <line x1="110" y1="8" x2="110" y2="192" stroke="currentColor" stroke-width="1" opacity=".35"></line>
+        <circle cx="110" cy="100" r="84" fill="none" stroke="currentColor" stroke-width="1" opacity=".6"></circle>
+        <circle id="pole-ref" cx="110" cy="100" r="2.5" fill="currentColor" opacity=".35"></circle>
+        <line id="pole-line" x1="110" y1="100" x2="110" y2="100" stroke="currentColor" stroke-width="1.5" opacity=".8"></line>
+        <circle id="pole-dot" cx="110" cy="100" r="4" fill="currentColor"></circle>
+        <text x="8" y="14" font-size="10" fill="currentColor" opacity=".55">|z| = 1</text>
+        <text x="115" y="22" font-size="10" fill="currentColor" opacity=".55">Im</text>
+        <text x="194" y="114" font-size="10" fill="currentColor" opacity=".55">Re</text>
+        <text x="110" y="196" font-size="10" fill="currentColor" opacity=".55" text-anchor="middle">z = r·e^(iω)</text>
+      </svg>
+    </div>
   </div>
 </section>
 
@@ -191,6 +215,7 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
 .tool-grid label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; opacity: .85; }
 .tool-grid input, .tool-grid select { padding: .45rem .55rem; font-size: .95rem; border: 1px solid rgba(128,128,128,.35); border-radius: 4px; background: transparent; color: inherit; font-family: inherit; }
 .tool-out { margin: .25rem 0 0; font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tools-page .pole-svg { display: block; width: 220px; max-width: 100%; height: auto; margin: .5rem 0 .25rem; }
 </style>
 
 <script>
@@ -728,5 +753,91 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
     document.getElementById(id).addEventListener("input", calcTCP);
   });
   calcTCP();
+
+  var POLE_CX = 110, POLE_CY = 100, POLE_R = 84;
+  function poleTok(v) {
+    if (!isFinite(v)) return "∞";
+    var d = v >= 1000 ? 0 : v >= 100 ? 1 : 2;
+    var parts = v.toFixed(d).split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return parts.join(".");
+  }
+  function poleInt(v) {
+    var s = String(Math.round(v));
+    return s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+  function poleMove(id, x, y) {
+    var el = document.getElementById(id);
+    el.setAttribute("cx", x.toFixed(2));
+    el.setAttribute("cy", y.toFixed(2));
+  }
+  function poleReset() {
+    document.getElementById("pole-out").textContent = "-";
+    document.getElementById("pole-hint").textContent = "r은 0.01~0.9999, ω는 0~π rad/token, L은 1 이상 토큰으로 넣으세요.";
+    document.getElementById("pole-line").setAttribute("x2", String(POLE_CX));
+    document.getElementById("pole-line").setAttribute("y2", String(POLE_CY));
+    poleMove("pole-dot", POLE_CX, POLE_CY);
+    poleMove("pole-ref", POLE_CX, POLE_CY);
+  }
+  function calcPole() {
+    var r = parseFloat(document.getElementById("pole-r").value);
+    var w = parseFloat(document.getElementById("pole-w").value);
+    var L = parseFloat(document.getElementById("pole-l").value);
+    if (!(r > 0 && r < 1 && isFinite(w) && w >= 0 && w <= Math.PI + 0.001 && isFinite(L) && L >= 1)) {
+      poleReset(); return;
+    }
+    if (w > Math.PI || Math.abs(w - Math.PI) <= 0.001) w = Math.PI;
+    var out = document.getElementById("pole-out");
+    var hint = document.getElementById("pole-hint");
+    var db = 20 * Math.log10(r);
+    var tHalf = -Math.LN2 / Math.log(r);
+    var tOne = -Math.log(100) / Math.log(r);
+    var dbTxt = (Math.abs(db) >= 1 ? db.toFixed(2) : db.toFixed(3)) + " dB";
+    var parts = [];
+    parts.push("1토큰 감쇠 " + dbTxt + " (20·log10 r, r = " + r.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") + ")");
+    parts.push("진폭 반감기 t½ " + poleTok(tHalf) + " 토큰");
+    parts.push("1% 소멸 t₁% " + poleTok(tOne) + " 토큰");
+    if (w > 0) {
+      parts.push("부호 반전(π) " + poleTok(Math.PI / w) + " 토큰");
+      parts.push("1주기 " + poleTok(2 * Math.PI / w) + " 토큰");
+    } else {
+      parts.push("부호 반전 불가 (ω = 0: 실수 지수 감쇠, 회전 없음)");
+    }
+    out.textContent = parts.join("  ·  ");
+
+    var amp = Math.pow(r, L);
+    var ampDb = 20 * Math.log10(amp);
+    var wStr = String(parseFloat(w.toFixed(3)));
+    var notes = [];
+    notes.push("L=" + poleInt(L) + "토큰 뒤 진폭 r^L = " + amp.toPrecision(3) + " (" + ampDb.toFixed(2) + " dB)");
+    if (w > 0) {
+      var phase = L * w;
+      var flips = Math.floor(phase / Math.PI + 1e-9);
+      notes.push("위상 " + poleInt(L) + "×" + wStr + " = " + phase.toPrecision(4) + " rad = " + (phase / Math.PI).toFixed(2) + "π (부호 반전 " + flips + "회)");
+      if (w < Math.PI) {
+        var need = Math.ceil(Math.PI / w - 1e-9);
+        notes.push("ω < π라 한 토큰에서 부호 반전은 안 되고, ⌈π/ω⌉ = " + need + "토큰이 걸림");
+      } else {
+        notes.push("ω = π면 1토큰마다 부호가 뒤집힘");
+      }
+    } else {
+      notes.push("ω = 0이면 실수 감쇠뿐 — 위상이 돌지 않아 부호 반전이 불가능");
+    }
+    hint.textContent = notes.join("  ·  ");
+
+    var px = POLE_CX + POLE_R * r * Math.cos(w);
+    var py = POLE_CY - POLE_R * r * Math.sin(w);
+    var rx = POLE_CX + POLE_R * Math.cos(w);
+    var ry = POLE_CY - POLE_R * Math.sin(w);
+    var line = document.getElementById("pole-line");
+    line.setAttribute("x2", px.toFixed(2));
+    line.setAttribute("y2", py.toFixed(2));
+    poleMove("pole-dot", px, py);
+    poleMove("pole-ref", rx, ry);
+  }
+  ["pole-r", "pole-w", "pole-l"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", calcPole);
+  });
+  calcPole();
 })();
 </script>
