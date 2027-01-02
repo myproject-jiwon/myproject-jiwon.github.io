@@ -201,6 +201,20 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
         <text x="110" y="196" font-size="10" fill="currentColor" opacity=".55" text-anchor="middle">z = r·e^(iω)</text>
       </svg>
     </div>
+
+    <div class="tool-block">
+      <h2>ping 손실률 · 링크 워치독 감지 확률 계산기</h2>
+      <p class="tool-note">ping 결과의 보낸 수와 받은 수로 손실률 <code>p</code>를 구하고, "창 <code>n</code>발 중 손실이 임계값 이상이면 링크를 리셋한다"는 워치독이 이 손실률에서 한 번의 점검에 걸릴 확률을 계산합니다. 걸리는 조건은 <code>⌈n × 임계값 / 100⌉</code>발 이상 손실이고, 확률은 이항분포 <code>X ~ B(n, p)</code>의 <code>P(X ≥ k)</code>입니다. 점검 창은 서로 독립이라고 보고 쿨다운은 넣지 않았습니다. 평균 감지 시간은 <code>점검 주기 ÷ 확률</code>입니다.</p>
+      <div class="tool-grid">
+        <label>보낸 패킷 수<input id="wd-sent" type="number" step="1" min="1" value="60"></label>
+        <label>받은 패킷 수<input id="wd-recv" type="number" step="1" min="0" value="49"></label>
+        <label>워치독 창 크기 (발)<input id="wd-win" type="number" step="1" min="1" max="1000" value="8"></label>
+        <label>리셋 임계 손실 (%)<input id="wd-th" type="number" step="1" min="1" max="100" value="40"></label>
+        <label>점검 주기 (분)<input id="wd-every" type="number" step="0.5" min="0.1" value="3"></label>
+      </div>
+      <p class="tool-out" id="wd-out">-</p>
+      <p class="tool-note" id="wd-hint">-</p>
+    </div>
   </div>
 </section>
 
@@ -839,5 +853,80 @@ description: "RF·PCB·전자회로와 오디오 작업할 때 바로 써먹는 
     document.getElementById(id).addEventListener("input", calcPole);
   });
   calcPole();
+
+  function wdNum(v, d) {
+    return v.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  function wdBinomTail(n, k, p) {
+    // P(X >= k), X ~ B(n, p)
+    if (k <= 0) return 1;
+    if (k > n) return 0;
+    if (p <= 0) return 0;
+    if (p >= 1) return 1;
+    var logFact = [0];
+    for (var i = 1; i <= n; i++) logFact[i] = logFact[i - 1] + Math.log(i);
+    var sum = 0;
+    for (var j = k; j <= n; j++) {
+      var lp = logFact[n] - logFact[j] - logFact[n - j] + j * Math.log(p) + (n - j) * Math.log(1 - p);
+      if (lp > -745) sum += Math.exp(lp);
+    }
+    return Math.min(1, Math.max(0, sum));
+  }
+  function wdDur(min) {
+    if (!isFinite(min)) return "∞";
+    if (min < 1) return wdNum(min * 60, 0) + "초";
+    if (min < 60) return wdNum(min, min < 10 ? 1 : 0) + "분";
+    if (min < 1440) return wdNum(min / 60, min < 600 ? 1 : 0) + "시간";
+    return wdNum(min / 1440, min < 14400 ? 1 : 0) + "일";
+  }
+  function calcWD() {
+    var sent = parseFloat(document.getElementById("wd-sent").value);
+    var recv = parseFloat(document.getElementById("wd-recv").value);
+    var win = parseFloat(document.getElementById("wd-win").value);
+    var th = parseFloat(document.getElementById("wd-th").value);
+    var every = parseFloat(document.getElementById("wd-every").value);
+    var out = document.getElementById("wd-out");
+    var hint = document.getElementById("wd-hint");
+    if (!(isFinite(sent) && sent >= 1 && isFinite(recv) && recv >= 0 && recv <= sent && Math.floor(sent) === sent && Math.floor(recv) === recv && isFinite(win) && win >= 1 && win <= 1000 && Math.floor(win) === win && isFinite(th) && th >= 1 && th <= 100 && isFinite(every) && every > 0)) {
+      out.textContent = "-";
+      hint.textContent = "보낸 수·받은 수는 0 이상의 정수, 받은 수는 보낸 수 이하여야 합니다. 창 크기 1~1000발, 임계 손실 1~100%, 점검 주기는 0보다 커야 합니다.";
+      return;
+    }
+    var loss = (sent - recv) / sent;
+    var pPct = loss * 100;
+    var k = Math.ceil(win * th / 100 - 1e-9);
+    if (k < 1) k = 1;
+    var P = wdBinomTail(win, k, loss);
+    var windowsPerDay = 1440 / every;
+    var daily = P >= 1 ? 1 : (P > 0 ? -Math.expm1(windowsPerDay * Math.log1p(-P)) : 0);
+    var parts = [];
+    parts.push("손실률 " + wdNum(pPct, 1) + "% (" + wdNum(sent - recv, 0) + "/" + wdNum(sent, 0) + "발)");
+    parts.push("리셋 조건 " + wdNum(win, 0) + "발 중 " + wdNum(k, 0) + "발 이상 손실 (≥" + wdNum(th, 1) + "%)");
+    if (P > 0) {
+      parts.push("한 창 감지 확률 " + (P < 0.0001 ? "<0.01%" : wdNum(P * 100, 2) + "%") );
+      parts.push("평균 " + wdDur(every / P) + " 뒤 리셋 (" + (1 / P >= 100 ? wdNum(1 / P, 0) : wdNum(1 / P, 1)) + "창)");
+      parts.push("하루 안에 걸릴 확률 " + (daily > 0.9995 ? ">99.9%" : daily < 0.0001 ? "<0.01%" : wdNum(daily * 100, daily < 0.1 ? 2 : 1) + "%"));
+    } else {
+      parts.push("감지 확률 0% — 이 손실률로는 리셋 조건에 걸리지 않는다");
+    }
+    out.textContent = parts.join("  ·  ");
+
+    var notes = [];
+    if (pPct === 0) {
+      notes.push("손실 0% — 정상 링크에서는 우연히 1~2발이 빠져도(" + wdNum(win, 0) + "발 중 " + wdNum(Math.max(1, Math.min(k - 1, 2)), 0) + "발) 리셋 조건 아래라 링크가 흔들리지 않는다");
+    } else if (pPct >= th) {
+      notes.push("관측 손실률이 이미 임계값 이상 — 첫 점검에서 " + wdNum(P * 100, 1) + "% 확률로 걸리고, 걸리면 곧바로 리셋된다");
+    } else if (pPct >= th / 2) {
+      notes.push("한 창에서는 잘 안 걸리지만(P=" + wdNum(P * 100, 2) + "%) 점검을 반복하니 평균 " + wdDur(every / P) + " 안에 걸린다. 리셋은 2초 링크 다운이니 감수할 만한지 따져 볼 것");
+    } else {
+      notes.push("임계값의 절반 미만 — 이 워치독은 거의 못 잡는다(하루 안에 걸릴 확률 " + (daily < 0.0001 ? "<0.01%" : wdNum(daily * 100, 2) + "%") + "). 이런 완만한 손실은 TCP를 느리게 만들지만 리셋 신호가 약하니 임계값을 낮추거나 창을 늘리는 쪽을 검토");
+    }
+    notes.push("점검 창은 독립 가정 — 손실이 몰려 나오면 실제 감지는 더 빠를 수 있다");
+    hint.textContent = notes.join("  ·  ");
+  }
+  ["wd-sent", "wd-recv", "wd-win", "wd-th", "wd-every"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", calcWD);
+  });
+  calcWD();
 })();
 </script>
